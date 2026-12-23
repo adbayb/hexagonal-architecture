@@ -1,0 +1,8 @@
+{
+	"extends": "@adbayb/stack/typescript",
+	"compilerOptions": {
+		"allowImportingTsExtensions": true,
+		"erasableSyntaxOnly": true
+	},
+	"exclude": ["node_modules", "**/node_modules", "**/dist"]
+}
