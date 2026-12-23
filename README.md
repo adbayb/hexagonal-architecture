@@ -479,6 +479,8 @@ Both approaches protect application rules from external technologies, but their 
 
 This repository chooses domain and use-case directories inside the hexagon, while the [companion Clean Architecture project](https://github.com/adbayb/clean-architecture) organizes modules into feature and entity slices with their own layers. Its controller and presenter collaborate through input and output boundaries; this example returns plain data through driver ports and formats it in the view. Neither organization is implied merely by drawing a hexagon. In both, source dependencies and tests matter more than directory names alone.
 
+This hexagonal implementation is lighter than the companion Clean Architecture project: it uses fewer layers, abstractions, and indirections. Hexagonal architecture is less prescriptive about the application's internal organization, though an implementation can still add complexity. Clean Architecture's additional separation can help organize complex business rules and use cases, at the cost of more components and wiring. Domain-driven design can complement either approach when the business domain warrants it.
+
 <br>
 
 ## 📚 Resources
