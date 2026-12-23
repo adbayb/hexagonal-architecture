@@ -1,13 +1,13 @@
 # AGENTS.md
 
-This repo is `hexagonal-architecture`: A hexagonal architecture showcase.
+This repo is `hexagonal-architecture`: An hexagonal architecture example to implement testable and evolutive systems.
 Scaffolded with `@adbayb/stack`; workflow scripts delegate to the `stack` binary.
 
 > Extend any section below as rules emerge.
 
 ## Project overview
 
-- `hexagonal-architecture`: A hexagonal architecture showcase.
+- `hexagonal-architecture`: An hexagonal architecture example to implement testable and evolutive systems.
 - Repository: `git@github.com:adbayb/hexagonal-architecture.git` (`adbayb/hexagonal-architecture`).
 - `hexagonal-architecture/`: private React catalog website; `src/hexagon/`, `src/adapters/`, and `src/startup/` hold the application, adapters, and composition. Tests are colocated with the code they exercise.
 - Root configs: `oxlint.config.ts` extends the `@adbayb/stack` preset, `oxfmt.config.ts` re-exports its preset, `tsconfig.json` extends the shared preset, and `turbo.json` is local. Extend, don't replace.
