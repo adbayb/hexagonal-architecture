@@ -9,7 +9,7 @@ Scaffolded with `@adbayb/stack`; workflow scripts delegate to the `stack` binary
 
 - `hexagonal-architecture`: An hexagonal architecture example to implement testable and evolutive systems.
 - Repository: `git@github.com:adbayb/hexagonal-architecture.git` (`adbayb/hexagonal-architecture`).
-- `hexagonal-architecture/`: private React catalog website; `src/hexagon/`, `src/adapters/`, and `src/startup/` hold the application, adapters, and composition. Tests are colocated with the code they exercise.
+- `hexagonal-architecture/`: private React catalog website; `src/hexagon/`, `src/adapters/`, and `src/hosts/` hold the application, adapters, and composition. Tests are colocated with the code they exercise.
 - Root configs: `oxlint.config.ts` extends the `@adbayb/stack` preset, `oxfmt.config.ts` re-exports its preset, `tsconfig.json` extends the shared preset, and `turbo.json` is local. Extend, don't replace.
 - Workspace: `hexagonal-architecture` (`pnpm-workspace.yaml`, `saveExact`). Add nested `AGENTS.md` for package-specific rules; nearest wins.
 

@@ -2,7 +2,7 @@
 import { act, screen } from "@testing-library/react";
 import { afterEach, describe, expect, test, vi } from "vitest";
 
-describe("browser startup", () => {
+describe("web host", () => {
 	afterEach(() => {
 		vi.unstubAllGlobals();
 		document.body.replaceChildren();
