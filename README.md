@@ -123,7 +123,7 @@ Tests live beside the use cases, adapters, and view they exercise; the bookmark 
 
 Dependency direction is a source-code property. The runtime direction of a call can go outward: `GetProducts` calls `ProductDirectoryPort.findAll()`, which executes the injected adapter. The use case still imports the port, not the adapter. TypeScript's `implements` checks the shape of the class; it does not select or instantiate an implementation.
 
-The [architecture test](./hexagonal-architecture/src/architecture.test.ts) inspects production `.ts` and `.tsx` imports and re-exports, including literal dynamic imports and `require` calls. It checks paths, not the behavior behind an interface: it does not prove that a port implementation is correct. Device globals such as `fetch` or `document` are covered separately by a lint rule in [`oxlint.config.ts`](./oxlint.config.ts), which lists the globals the hexagon must not use. The web host is intentionally allowed to import both sides for composition. Test files are excluded from the dependency scan.
+The [architecture test](./hexagonal-architecture/src/architecture.test.ts) inspects production `.ts` and `.tsx` imports and re-exports, including literal dynamic imports and `require` calls. It checks paths, not the behavior behind an interface: it does not prove that a port implementation is correct. Device globals such as `fetch` or `document` are covered separately by a lint rule in [`oxlint.config.ts`](./oxlint.config.ts), which lists the globals the hexagon must not use. The web host is intentionally allowed to import both sides for composition. Test and contract files are excluded from the dependency scan, and production files must not import them. The hexagon must not use `import.meta` either, because the bundler provides it.
 
 ### Domain, use cases, and ports
 
@@ -138,7 +138,7 @@ The hexagon separates domain entities from use cases, following the layouts illu
 | Driver ports          | Define the operations that a user or test can request.                           | A driver depends on a purpose-specific contract instead of a concrete use case. |
 | Driven ports          | Define the product directory and bookmark operations needed by the use cases.    | The application defines its needs; providers adapt to them.                     |
 
-Domain files export entity classes. Port files export only their port type and keep input and output types private. `hexagon/index.ts` exposes only what adapters and hosts use: the `Product` class, the `Bookmark` type, domain errors, port types, and use cases. Use cases and drivers derive input and output types from the port types. Constructors inject driven ports into the use cases; the host injects driver ports into the view. This is dependency inversion on both sides: the component initiating a call knows the port, not the concrete implementation.
+Domain files export entity and error classes. Port files export only their port type and keep input and output types private. `hexagon/index.ts` exposes only what adapters and hosts use: the `Product` class, the `Bookmark` type, domain errors, port types, and use cases. Use cases and drivers derive input and output types from the port types. Constructors inject driven ports into the use cases; the host injects driver ports into the view. This is dependency inversion on both sides: the component initiating a call knows the port, not the concrete implementation.
 
 #### Driver ports
 
@@ -173,7 +173,7 @@ The domain does not fetch products, know React, or decide how bookmarks are stor
 
 ### Adapters and hosts
 
-`DummyJsonProductDirectoryAdapter` implements `ProductDirectoryPort`. It requests the same products endpoint as the Clean Architecture example, checks the response, and constructs `Product` instances. HTTP failures, timeouts, malformed JSON, and invalid product data reject with the hexagon-owned `ProductsUnavailableError` rather than masquerading as an empty catalog. The original failure is kept as its `cause`, and the view chooses the wording shown to users, so no HTTP detail crosses the ports. The API's default page is used; this example does not implement pagination.
+`DummyJsonProductDirectoryAdapter` implements `ProductDirectoryPort`. It requests the same products endpoint as the Clean Architecture example, checks the response, and constructs `Product` instances. HTTP failures, timeouts, malformed JSON, and invalid product data reject with the hexagon-owned `ProductsUnavailableError` rather than masquerading as an empty catalog. The original failure is kept as its `cause`, for diagnostics only. The port contracts do not expose HTTP details, and the view chooses the wording shown to users. The API's default page is used; this example does not implement pagination.
 
 `MemoryBookmarkStoreAdapter` implements `BookmarkStorePort`. One instance is shared by the bookmark use cases for the lifetime of the page, so the catalog buttons and drawer see the same state. It is an in-process demonstration, not durable storage or a cross-tab synchronization mechanism. The view serializes bookmark actions while an operation is pending; the read-then-write toggle is not a transaction for a shared multi-client store.
 
@@ -213,7 +213,7 @@ Implement a view as a driver adapter in `adapters/<technology>/`, not inside a h
 
 Keeping them apart lets a view run against test doubles, lets several hosts reuse it, and stops it from reaching a driven adapter directly. The architecture test enforces that last rule for everything in `adapters/`; a view placed in a host would escape it, because hosts may import every adapter.
 
-A view calls driver ports but does not implement them: the use cases do. Only driven adapters implement a port.
+A view calls driver ports but does not implement them: the use cases do. Among adapters, only driven ones implement a port.
 
 #### Composition and lifetime
 

@@ -5,6 +5,11 @@ import ts from "typescript";
 import { describe, expect, test } from "vitest";
 
 const root = fileURLToPath(new URL(".", import.meta.url));
+const testOnlyPath = /\.(?:contract|test)$/u;
+
+const withoutExtension = (path: string): string => {
+	return path.replace(/\.tsx?$/u, "");
+};
 
 // Paths are relative to `src/`; a trailing slash allows the whole folder.
 const getAllowedPaths = (file: string): readonly string[] => {
@@ -56,6 +61,10 @@ const getImports = (file: string, source: string): string[] => {
 			specifier = node.arguments[0] ?? node;
 		}
 
+		if (ts.isMetaProperty(node) && node.keywordToken === ts.SyntaxKind.ImportKeyword) {
+			modules.push("import.meta");
+		}
+
 		if (specifier) {
 			modules.push(ts.isStringLiteral(specifier) ? specifier.text : "<non-literal>");
 		}
@@ -81,7 +90,11 @@ const getViolations = (file: string, source: string): string[] => {
 				.split(sep)
 				.join("/");
 
-			const target = path === "hexagon" ? "hexagon/index" : path;
+			const target = path === "hexagon" ? "hexagon/index" : withoutExtension(path);
+
+			if (testOnlyPath.test(target)) {
+				return true;
+			}
 
 			return !allowedPaths.some((allowed) => {
 				return allowed.endsWith("/") ? target.startsWith(allowed) : target === allowed;
@@ -100,7 +113,7 @@ const getProductionFiles = async (): Promise<string[]> => {
 			return file.split(sep).join("/");
 		})
 		.filter((file) => {
-			return /\.tsx?$/u.test(file) && !/\.(?:contract|test)\./u.test(file);
+			return /\.tsx?$/u.test(file) && !testOnlyPath.test(withoutExtension(file));
 		});
 };
 
@@ -131,6 +144,9 @@ describe("architecture boundaries", () => {
 		["adapters/web/catalog-view.tsx", "../../hexagon/use-cases/get-products"],
 		["adapters/web/catalog-view.tsx", "../../hosts/web"],
 		["hosts/web/index.tsx", "../../hexagon/use-cases/get-products"],
+		["hexagon/use-cases/get-products.ts", "../ports/driven/bookmark-store-port.contract"],
+		["hexagon/index.ts", "./ports/driven/bookmark-store-port.contract.ts"],
+		["hosts/web/index.tsx", "../../adapters/web/catalog-view.test"],
 	])("should prevent %s from importing %s", (file, specifier) => {
 		for (const source of [
 			`import "${specifier}";`,
@@ -148,9 +164,20 @@ describe("architecture boundaries", () => {
 		["hexagon/use-cases/get-products.ts", "../ports/driver/get-products-port"],
 		["adapters/dummy-json/dummy-json-product-directory-adapter.ts", "./schema"],
 		["adapters/web/catalog-view.tsx", "../../hexagon"],
+		["adapters/web/catalog-view.tsx", "../../hexagon/index.ts"],
 		["adapters/web/catalog-view.tsx", "react"],
 		["hosts/web/index.tsx", "../../adapters/web/catalog-view"],
 	])("should allow %s to import %s", (file, specifier) => {
 		expect(getViolations(file, `import "${specifier}";`)).toStrictEqual([]);
+	});
+
+	test("should prevent only the hexagon from reading bundler metadata", () => {
+		const source = "export const mode = import.meta.env.MODE;";
+
+		expect(getViolations("hexagon/use-cases/get-products.ts", source)).toStrictEqual([
+			"hexagon/use-cases/get-products.ts must not import import.meta",
+		]);
+
+		expect(getViolations("hosts/web/index.tsx", source)).toStrictEqual([]);
 	});
 });

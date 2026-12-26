@@ -17,12 +17,12 @@ const summarizeAll = async (store: BookmarkStorePort) => {
  */
 export const expectBookmarkStoreContract = async (store: BookmarkStorePort) => {
 	await store.create(new Bookmark({ id: "1", title: "Phone" }));
-	await store.create(new Bookmark({ id: "1", title: "Smartphone" }));
 	await store.create(new Bookmark({ id: "2", title: "Lamp" }));
+	await store.create(new Bookmark({ id: "1", title: "Smartphone" }));
 
 	await expect(summarizeAll(store)).resolves.toStrictEqual([
-		{ id: "1", title: "Smartphone" },
 		{ id: "2", title: "Lamp" },
+		{ id: "1", title: "Smartphone" },
 	]);
 
 	await store.remove("1");

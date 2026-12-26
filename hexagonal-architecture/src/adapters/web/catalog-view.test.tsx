@@ -93,6 +93,70 @@ describe("catalog web driver", () => {
 		expect(screen.queryByText("No products found")).toBeNull();
 	});
 
+	test("should describe a failure to load bookmarks in its own words", async () => {
+		const memoryBookmarkStoreAdapter = new MemoryBookmarkStoreAdapter();
+
+		render(
+			<CatalogView
+				getBookmarks={{
+					async getBookmarks() {
+						throw new Error("internal detail");
+					},
+				}}
+				getProducts={{
+					async getProducts() {
+						return [];
+					},
+				}}
+				toggleBookmark={new ToggleBookmark(memoryBookmarkStoreAdapter)}
+			/>,
+		);
+
+		await expect(screen.findByText("Unable to load bookmarks")).resolves.toBeInstanceOf(
+			HTMLElement,
+		);
+
+		expect(screen.queryByText("internal detail")).toBeNull();
+	});
+
+	test("should describe a failure to update bookmarks and allow another attempt", async () => {
+		render(
+			<CatalogView
+				getBookmarks={new GetBookmarks(new MemoryBookmarkStoreAdapter())}
+				getProducts={{
+					async getProducts() {
+						return [
+							{
+								id: "1",
+								title: "Keyboard",
+								brand: undefined,
+								price: 79,
+								thumbnail: "keyboard",
+							},
+						];
+					},
+				}}
+				toggleBookmark={{
+					async toggleBookmark() {
+						throw new Error("internal detail");
+					},
+				}}
+			/>,
+		);
+
+		fireEvent.click(await screen.findByRole("button", { name: "Bookmark" }));
+
+		await expect(screen.findByText("Unable to update bookmarks")).resolves.toBeInstanceOf(
+			HTMLElement,
+		);
+
+		expect(screen.queryByText("internal detail")).toBeNull();
+
+		expect(screen.getByRole<HTMLButtonElement>("button", { name: "Bookmark" }).disabled).toBe(
+			false,
+		);
+	});
+
 	test("should not show previous products while a new search is pending", async () => {
 		const pending =
 			Promise.withResolvers<Awaited<ReturnType<GetProductsPort["getProducts"]>>>();

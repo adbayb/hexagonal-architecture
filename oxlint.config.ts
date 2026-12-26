@@ -7,15 +7,19 @@ export default defineConfig({
 		...config.overrides,
 		{
 			// The hexagon must stay independent of its runtime devices.
-			files: ["**/src/hexagon/**/*.ts"],
+			files: ["**/src/hexagon/**/*.{ts,tsx}"],
 			rules: {
 				"no-restricted-globals": [
 					"error",
+					"crypto",
 					"document",
+					"EventSource",
 					"fetch",
 					"globalThis",
+					"history",
 					"indexedDB",
 					"localStorage",
+					"location",
 					"navigator",
 					"process",
 					"sessionStorage",
