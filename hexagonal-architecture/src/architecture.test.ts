@@ -1,7 +1,7 @@
 import { readdir, readFile } from "node:fs/promises";
 import { dirname, relative, resolve, sep } from "node:path";
 import { fileURLToPath } from "node:url";
-import ts from "typescript";
+import { parseSync, Visitor } from "vite";
 import { describe, expect, test } from "vitest";
 
 const root = fileURLToPath(new URL(".", import.meta.url));
@@ -43,36 +43,46 @@ const getAllowedPaths = (file: string): readonly string[] => {
 };
 
 const getImports = (file: string, source: string): string[] => {
-	const tree = ts.createSourceFile(file, source, ts.ScriptTarget.Latest, true);
+	const { errors, program } = parseSync(file, source);
 	const modules: string[] = [];
 
-	const visit = (node: ts.Node) => {
-		let specifier: ts.Node | undefined;
+	const addModule = (specifier: null | undefined | { type: string; value?: unknown }) => {
+		const isLiteral = specifier?.type === "Literal" && typeof specifier.value === "string";
 
-		if (ts.isImportDeclaration(node) || ts.isExportDeclaration(node)) {
-			specifier = node.moduleSpecifier;
-		} else if (ts.isImportTypeNode(node)) {
-			specifier = ts.isLiteralTypeNode(node.argument) ? node.argument.literal : node.argument;
-		} else if (
-			ts.isCallExpression(node) &&
-			(node.expression.kind === ts.SyntaxKind.ImportKeyword ||
-				(ts.isIdentifier(node.expression) && node.expression.text === "require"))
-		) {
-			specifier = node.arguments[0] ?? node;
-		}
-
-		if (ts.isMetaProperty(node) && node.keywordToken === ts.SyntaxKind.ImportKeyword) {
-			modules.push("import.meta");
-		}
-
-		if (specifier) {
-			modules.push(ts.isStringLiteral(specifier) ? specifier.text : "<non-literal>");
-		}
-
-		ts.forEachChild(node, visit);
+		modules.push(isLiteral ? String(specifier.value) : "<non-literal>");
 	};
 
-	visit(tree);
+	expect(errors).toStrictEqual([]);
+
+	new Visitor({
+		CallExpression(node) {
+			if (node.callee.type === "Identifier" && node.callee.name === "require") {
+				addModule(node.arguments[0]);
+			}
+		},
+		ExportAllDeclaration(node) {
+			addModule(node.source);
+		},
+		ExportNamedDeclaration(node) {
+			if (node.source) {
+				addModule(node.source);
+			}
+		},
+		ImportDeclaration(node) {
+			addModule(node.source);
+		},
+		ImportExpression(node) {
+			addModule(node.source);
+		},
+		MetaProperty(node) {
+			if (node.meta.name === "import") {
+				modules.push("import.meta");
+			}
+		},
+		TSImportType(node) {
+			addModule(node.source);
+		},
+	}).visit(program);
 
 	return modules;
 };
