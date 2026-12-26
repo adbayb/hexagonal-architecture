@@ -1,4 +1,4 @@
-export { Bookmark } from "./domain/bookmark";
+export type { Bookmark } from "./domain/bookmark";
 export { Product } from "./domain/product";
 export { ProductsUnavailableError } from "./domain/products-unavailable-error";
 export type { BookmarkStorePort } from "./ports/driven/bookmark-store-port";
