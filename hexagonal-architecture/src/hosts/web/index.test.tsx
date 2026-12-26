@@ -8,7 +8,7 @@ describe("web host", () => {
 		document.body.replaceChildren();
 	});
 
-	test("should load products with the browser fetch and share one bookmark store", async () => {
+	test("should compose both modules with the browser fetch and one bookmark store", async () => {
 		vi.stubGlobal("fetch", async function fetchWithReceiver(this: unknown): Promise<Response> {
 			expect(this).toBe(globalThis);
 

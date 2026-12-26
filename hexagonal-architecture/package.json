@@ -8,7 +8,7 @@
 		"build": "tsc --noEmit && vite build",
 		"start": "vite preview",
 		"test": "vitest run",
-		"test:hexagon": "vitest run src/hexagon",
+		"test:hexagon": "vitest run /hexagon/",
 		"watch": "vite"
 	},
 	"dependencies": {

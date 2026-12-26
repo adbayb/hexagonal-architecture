@@ -7,7 +7,7 @@ export default defineConfig({
 		...config.overrides,
 		{
 			// The hexagon must stay independent of its runtime devices.
-			files: ["**/src/hexagon/**/*.{ts,tsx}"],
+			files: ["**/src/modules/*/hexagon/**/*.{ts,tsx}"],
 			rules: {
 				"no-restricted-globals": [
 					"error",

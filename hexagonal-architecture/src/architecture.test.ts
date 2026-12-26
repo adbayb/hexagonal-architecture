@@ -11,35 +11,70 @@ const withoutExtension = (path: string): string => {
 	return path.replace(/\.[jt]sx?$/u, "");
 };
 
-// Paths are relative to `src/`; a trailing slash allows the whole folder.
-const getAllowedPaths = (file: string): readonly string[] => {
-	const [area, folder, side] = file.split("/");
+const isHexagonFile = (file: string): boolean => {
+	return /^modules\/[^/]+\/hexagon\//u.test(file);
+};
+
+// Modules and hexagons are imported through their folder, which resolves to its `index.ts`.
+const toTarget = (path: string): string => {
+	return /^modules\/[^/]+(?:\/hexagon)?$/u.test(path) ? `${path}/index` : withoutExtension(path);
+};
+
+// Paths are relative to `src/`.
+const isAllowed = (file: string, target: string): boolean => {
+	const [area, name, ...rest] = file.split("/");
+
+	if (area === "hosts") {
+		return target.startsWith("hosts/") || /^modules\/[^/]+\/index$/u.test(target);
+	}
+
+	const module = `modules/${name}/`;
+
+	if (area !== "modules" || !target.startsWith(module)) {
+		return false;
+	}
+
+	return getAllowedModulePaths(rest).some((allowed) => {
+		const path = target.slice(module.length);
+
+		return allowed.endsWith("/") ? path.startsWith(allowed) : path === allowed;
+	});
+};
+
+// Paths are relative to the module; a trailing slash allows the whole folder.
+const getAllowedModulePaths = ([area, folder, side]: readonly string[]): readonly string[] => {
+	if (area === "index.ts") {
+		return ["hexagon/index", "adapters/"];
+	}
 
 	if (area === "adapters") {
 		return ["hexagon/index", `adapters/${folder}/`];
 	}
 
-	if (area === "hosts") {
-		return ["hexagon/index", "adapters/", "hosts/"];
+	if (area !== "hexagon") {
+		return [];
 	}
 
-	if (file === "hexagon/index.ts") {
-		return ["hexagon/"];
+	switch (folder) {
+		case "domain": {
+			return ["hexagon/domain/"];
+		}
+		case "index.ts": {
+			return ["hexagon/"];
+		}
+		case "ports": {
+			return ["hexagon/domain/", `hexagon/ports/${side}/`];
+		}
+		case "use-cases": {
+			return ["hexagon/domain/", "hexagon/ports/", "hexagon/use-cases/"];
+		}
+		case undefined: {
+			throw new Error("Not implemented yet: undefined case");
+		}
+		default: {
+			return [];
+		}
 	}
-
-	if (area === "hexagon" && folder === "domain") {
-		return ["hexagon/domain/"];
-	}
-
-	if (area === "hexagon" && folder === "ports") {
-		return ["hexagon/domain/", `hexagon/ports/${side}/`];
-	}
-
-	if (area === "hexagon" && folder === "use-cases") {
-		return ["hexagon/domain/", "hexagon/ports/", "hexagon/use-cases/"];
-	}
-
-	return [];
 };
 
 const getImports = (file: string, source: string): string[] => {
@@ -88,27 +123,19 @@ const getImports = (file: string, source: string): string[] => {
 };
 
 const getViolations = (file: string, source: string): string[] => {
-	const allowedPaths = getAllowedPaths(file);
-
 	return getImports(file, source)
 		.filter((specifier) => {
 			if (!specifier.startsWith(".")) {
-				return file.startsWith("hexagon/") || specifier === "<non-literal>";
+				return isHexagonFile(file) || specifier === "<non-literal>";
 			}
 
 			const path = relative(root, resolve(root, dirname(file), specifier))
 				.split(sep)
 				.join("/");
 
-			const target = path === "hexagon" ? "hexagon/index" : withoutExtension(path);
+			const target = toTarget(path);
 
-			if (testOnlyPath.test(target)) {
-				return true;
-			}
-
-			return !allowedPaths.some((allowed) => {
-				return allowed.endsWith("/") ? target.startsWith(allowed) : target === allowed;
-			});
+			return testOnlyPath.test(target) || !isAllowed(file, target);
 		})
 		.map((specifier) => {
 			return `${file} must not import ${specifier}`;
@@ -139,31 +166,56 @@ describe("architecture boundaries", () => {
 
 		// JSX depends on React without a written import.
 		const hexagonJsxFiles = files.filter((file) => {
-			return /^hexagon\/.*\.tsx$/u.test(file);
+			return /^modules\/[^/]+\/hexagon\/.*\.tsx$/u.test(file);
 		});
 
-		expect(files).toContain("hexagon/index.ts");
+		expect(files).toContain("modules/catalog/hexagon/index.ts");
 		expect(hexagonJsxFiles).toStrictEqual([]);
 		expect(violations.flat()).toStrictEqual([]);
 	});
 
 	test.each([
-		["hexagon/domain/product.ts", "../ports/driven/product-directory-port"],
-		["hexagon/ports/driver/get-products-port.ts", "../../use-cases/get-products"],
-		["hexagon/ports/driver/get-products-port.ts", "../driven/product-directory-port"],
+		["modules/catalog/hexagon/domain/product.ts", "../ports/driven/product-directory-port"],
 		[
-			"hexagon/use-cases/get-products.ts",
-			"../../adapters/memory/memory-bookmark-store-adapter",
+			"modules/catalog/hexagon/ports/driver/get-products-port.ts",
+			"../../use-cases/get-products",
 		],
-		["hexagon/use-cases/get-products.ts", "react"],
-		["adapters/web/catalog-view.tsx", "../memory/memory-bookmark-store-adapter"],
-		["adapters/web/catalog-view.tsx", "../../hexagon/use-cases/get-products"],
-		["adapters/web/catalog-view.tsx", "../../hosts/web"],
-		["hosts/web/index.tsx", "../../hexagon/use-cases/get-products"],
-		["hexagon/use-cases/get-products.ts", "../ports/driven/bookmark-store-port.contract"],
-		["hexagon/index.ts", "./ports/driven/bookmark-store-port.contract.ts"],
-		["hexagon/index.ts", "./ports/driven/bookmark-store-port.contract.js"],
-		["hosts/web/index.tsx", "../../adapters/web/catalog-view.test"],
+		[
+			"modules/catalog/hexagon/ports/driver/get-products-port.ts",
+			"../driven/product-directory-port",
+		],
+		[
+			"modules/catalog/hexagon/use-cases/get-products.ts",
+			"../../adapters/web/get-products-view",
+		],
+		["modules/catalog/hexagon/use-cases/get-products.ts", "../../../bookmark"],
+		["modules/catalog/hexagon/use-cases/get-products.ts", "react"],
+		[
+			"modules/catalog/adapters/web/get-products-view.tsx",
+			"../dummy-json/dummy-json-product-directory-adapter",
+		],
+		[
+			"modules/catalog/adapters/web/get-products-view.tsx",
+			"../../hexagon/use-cases/get-products",
+		],
+		["modules/catalog/adapters/web/get-products-view.tsx", "../.."],
+		["modules/catalog/adapters/web/get-products-view.tsx", "../../../bookmark"],
+		[
+			"modules/catalog/adapters/web/get-products-view.tsx",
+			"../../../bookmark/adapters/web/bookmark-button",
+		],
+		["modules/catalog/adapters/web/get-products-view.tsx", "../../../../hosts/web"],
+		["modules/catalog/index.ts", "../bookmark"],
+		["modules/catalog/index.ts", "./hexagon/use-cases/get-products"],
+		["hosts/web/index.tsx", "../../modules/catalog/hexagon"],
+		["hosts/web/index.tsx", "../../modules/catalog/adapters/web/get-products-view"],
+		[
+			"modules/bookmark/hexagon/use-cases/toggle-bookmark.ts",
+			"../ports/driven/bookmark-store-port.contract",
+		],
+		["modules/bookmark/hexagon/index.ts", "./ports/driven/bookmark-store-port.contract.ts"],
+		["modules/bookmark/hexagon/index.ts", "./ports/driven/bookmark-store-port.contract.js"],
+		["modules/bookmark/index.ts", "./adapters/web/bookmarks-view.test"],
 	])("should prevent %s from importing %s", (file, specifier) => {
 		for (const source of [
 			`import "${specifier}";`,
@@ -179,13 +231,15 @@ describe("architecture boundaries", () => {
 	});
 
 	test.each([
-		["hexagon/use-cases/get-products.ts", "../ports/driver/get-products-port"],
-		["adapters/dummy-json/dummy-json-product-directory-adapter.ts", "./schema"],
-		["adapters/web/catalog-view.tsx", "../../hexagon"],
-		["adapters/web/catalog-view.tsx", "../../hexagon/index.ts"],
-		["adapters/web/catalog-view.tsx", "../../hexagon/index.js"],
-		["adapters/web/catalog-view.tsx", "react"],
-		["hosts/web/index.tsx", "../../adapters/web/catalog-view"],
+		["modules/catalog/hexagon/use-cases/get-products.ts", "../ports/driver/get-products-port"],
+		["modules/catalog/adapters/dummy-json/dummy-json-product-directory-adapter.ts", "./schema"],
+		["modules/catalog/adapters/web/get-products-view.tsx", "../../hexagon"],
+		["modules/catalog/adapters/web/get-products-view.tsx", "../../hexagon/index.ts"],
+		["modules/catalog/adapters/web/get-products-view.tsx", "../../hexagon/index.js"],
+		["modules/catalog/adapters/web/get-products-view.tsx", "react"],
+		["modules/catalog/index.ts", "./hexagon"],
+		["modules/catalog/index.ts", "./adapters/web/get-products-view"],
+		["hosts/web/index.tsx", "../../modules/catalog"],
 	])("should allow %s to import %s", (file, specifier) => {
 		expect(getViolations(file, `import "${specifier}";`)).toStrictEqual([]);
 	});
@@ -193,8 +247,10 @@ describe("architecture boundaries", () => {
 	test.each(["void import(path);", "require(path);"])(
 		"should prevent imports that cannot be checked: %s",
 		(source) => {
-			expect(getViolations("adapters/web/catalog-view.tsx", source)).toStrictEqual([
-				"adapters/web/catalog-view.tsx must not import <non-literal>",
+			expect(
+				getViolations("modules/catalog/adapters/web/get-products-view.tsx", source),
+			).toStrictEqual([
+				"modules/catalog/adapters/web/get-products-view.tsx must not import <non-literal>",
 			]);
 		},
 	);
@@ -202,8 +258,10 @@ describe("architecture boundaries", () => {
 	test("should prevent only the hexagon from reading bundler metadata", () => {
 		const source = "export const mode = import.meta.env.MODE;";
 
-		expect(getViolations("hexagon/use-cases/get-products.ts", source)).toStrictEqual([
-			"hexagon/use-cases/get-products.ts must not import import.meta",
+		expect(
+			getViolations("modules/catalog/hexagon/use-cases/get-products.ts", source),
+		).toStrictEqual([
+			"modules/catalog/hexagon/use-cases/get-products.ts must not import import.meta",
 		]);
 
 		expect(getViolations("hosts/web/index.tsx", source)).toStrictEqual([]);

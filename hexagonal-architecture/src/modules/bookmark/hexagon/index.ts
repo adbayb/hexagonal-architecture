@@ -1,11 +1,6 @@
 export type { Bookmark } from "./domain/bookmark";
-export { Product } from "./domain/product";
-export { ProductsUnavailableError } from "./domain/products-unavailable-error";
 export type { BookmarkStorePort } from "./ports/driven/bookmark-store-port";
-export type { ProductDirectoryPort } from "./ports/driven/product-directory-port";
 export type { GetBookmarksPort } from "./ports/driver/get-bookmarks-port";
-export type { GetProductsPort } from "./ports/driver/get-products-port";
 export type { ToggleBookmarkPort } from "./ports/driver/toggle-bookmark-port";
 export { GetBookmarks } from "./use-cases/get-bookmarks";
-export { GetProducts } from "./use-cases/get-products";
 export { ToggleBookmark } from "./use-cases/toggle-bookmark";
