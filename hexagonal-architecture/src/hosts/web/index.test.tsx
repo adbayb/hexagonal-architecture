@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { act, screen } from "@testing-library/react";
+import { act, fireEvent, screen } from "@testing-library/react";
 import { afterEach, describe, expect, test, vi } from "vitest";
 
 describe("web host", () => {
@@ -8,11 +8,13 @@ describe("web host", () => {
 		document.body.replaceChildren();
 	});
 
-	test("should load products using browser fetch with its global receiver", async () => {
+	test("should load products with the browser fetch and share one bookmark store", async () => {
 		vi.stubGlobal("fetch", async function fetchWithReceiver(this: unknown): Promise<Response> {
 			expect(this).toBe(globalThis);
 
-			return Response.json({ products: [] });
+			return Response.json({
+				products: [{ id: 1, title: "Phone", price: 99, thumbnail: "image" }],
+			});
 		});
 
 		const root = document.createElement("div");
@@ -24,6 +26,10 @@ describe("web host", () => {
 			await import("./index");
 		});
 
-		await expect(screen.findByText("No products found")).resolves.toBeInstanceOf(HTMLElement);
+		fireEvent.click(await screen.findByRole("button", { name: "Bookmark" }));
+
+		await expect(
+			screen.findByRole("button", { name: "Bookmarks (1)" }),
+		).resolves.toBeInstanceOf(HTMLElement);
 	});
 });

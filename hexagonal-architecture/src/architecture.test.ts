@@ -8,7 +8,7 @@ const root = fileURLToPath(new URL(".", import.meta.url));
 const testOnlyPath = /\.(?:contract|test)$/u;
 
 const withoutExtension = (path: string): string => {
-	return path.replace(/\.tsx?$/u, "");
+	return path.replace(/\.[jt]sx?$/u, "");
 };
 
 // Paths are relative to `src/`; a trailing slash allows the whole folder.
@@ -137,7 +137,13 @@ describe("architecture boundaries", () => {
 			}),
 		);
 
+		// JSX depends on React without a written import.
+		const hexagonJsxFiles = files.filter((file) => {
+			return /^hexagon\/.*\.tsx$/u.test(file);
+		});
+
 		expect(files).toContain("hexagon/index.ts");
+		expect(hexagonJsxFiles).toStrictEqual([]);
 		expect(violations.flat()).toStrictEqual([]);
 	});
 
@@ -156,6 +162,7 @@ describe("architecture boundaries", () => {
 		["hosts/web/index.tsx", "../../hexagon/use-cases/get-products"],
 		["hexagon/use-cases/get-products.ts", "../ports/driven/bookmark-store-port.contract"],
 		["hexagon/index.ts", "./ports/driven/bookmark-store-port.contract.ts"],
+		["hexagon/index.ts", "./ports/driven/bookmark-store-port.contract.js"],
 		["hosts/web/index.tsx", "../../adapters/web/catalog-view.test"],
 	])("should prevent %s from importing %s", (file, specifier) => {
 		for (const source of [
@@ -163,6 +170,7 @@ describe("architecture boundaries", () => {
 			`export * from "${specifier}";`,
 			`void import("${specifier}");`,
 			`type Value = import("${specifier}").Value;`,
+			`require("${specifier}");`,
 		]) {
 			expect(getViolations(file, source)).toStrictEqual([
 				`${file} must not import ${specifier}`,
@@ -175,11 +183,21 @@ describe("architecture boundaries", () => {
 		["adapters/dummy-json/dummy-json-product-directory-adapter.ts", "./schema"],
 		["adapters/web/catalog-view.tsx", "../../hexagon"],
 		["adapters/web/catalog-view.tsx", "../../hexagon/index.ts"],
+		["adapters/web/catalog-view.tsx", "../../hexagon/index.js"],
 		["adapters/web/catalog-view.tsx", "react"],
 		["hosts/web/index.tsx", "../../adapters/web/catalog-view"],
 	])("should allow %s to import %s", (file, specifier) => {
 		expect(getViolations(file, `import "${specifier}";`)).toStrictEqual([]);
 	});
+
+	test.each(["void import(path);", "require(path);"])(
+		"should prevent imports that cannot be checked: %s",
+		(source) => {
+			expect(getViolations("adapters/web/catalog-view.tsx", source)).toStrictEqual([
+				"adapters/web/catalog-view.tsx must not import <non-literal>",
+			]);
+		},
+	);
 
 	test("should prevent only the hexagon from reading bundler metadata", () => {
 		const source = "export const mode = import.meta.env.MODE;";
