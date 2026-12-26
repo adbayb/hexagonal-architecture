@@ -1,4 +1,6 @@
+export type ToggleBookmarkInput = { id: string; title: string };
+
 /** Adds an absent bookmark or removes an existing one. */
 export type ToggleBookmarkPort = {
-	toggleBookmark: (input: { id: string; title: string }) => Promise<void>;
+	toggleBookmark: (input: ToggleBookmarkInput) => Promise<void>;
 };

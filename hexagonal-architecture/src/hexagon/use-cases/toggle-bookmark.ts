@@ -1,6 +1,6 @@
 import { Bookmark } from "../domain/bookmark";
 import type { BookmarkStorePort } from "../ports/driven/bookmark-store-port";
-import type { ToggleBookmarkPort } from "../ports/driver/toggle-bookmark-port";
+import type { ToggleBookmarkInput, ToggleBookmarkPort } from "../ports/driver/toggle-bookmark-port";
 
 /** Toggles one product's bookmark. */
 export class ToggleBookmark implements ToggleBookmarkPort {
@@ -10,9 +10,7 @@ export class ToggleBookmark implements ToggleBookmarkPort {
 		this.bookmarkStore = bookmarkStore;
 	}
 
-	public async toggleBookmark(
-		input: Parameters<ToggleBookmarkPort["toggleBookmark"]>[0],
-	): Promise<void> {
+	public async toggleBookmark(input: ToggleBookmarkInput): Promise<void> {
 		const bookmark = new Bookmark(input);
 		const bookmarks = await this.bookmarkStore.findAll();
 

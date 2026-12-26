@@ -1,9 +1,15 @@
 // @vitest-environment jsdom
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, describe, expect, test, vi } from "vitest";
-import { MemoryBookmarkStoreAdapter } from "../../../adapters/memory/memory-bookmark-store-adapter";
-import { Product, GetBookmarks, GetProducts, ToggleBookmark } from "../../../hexagon";
-import type { GetProductsPort } from "../../../hexagon";
+import {
+	GetBookmarks,
+	GetProducts,
+	Product,
+	ProductsUnavailableError,
+	ToggleBookmark,
+} from "../../hexagon";
+import type { GetProductsPort } from "../../hexagon";
+import { MemoryBookmarkStoreAdapter } from "../memory/memory-bookmark-store-adapter";
 import { CatalogView } from "./catalog-view";
 
 describe("catalog web driver", () => {
@@ -60,12 +66,18 @@ describe("catalog web driver", () => {
 		expect(screen.getByRole("button", { name: "Bookmark" })).toBeInstanceOf(HTMLElement);
 	});
 
-	test("should display an error when the product service fails", async () => {
+	test.each([
+		[
+			new ProductsUnavailableError({ cause: new Error("HTTP 503") }),
+			"The catalog is currently unavailable. Try again later.",
+		],
+		[new Error("internal detail"), "Unable to load products"],
+	])("should describe a failure in its own words: %s", async (failure, message) => {
 		const memoryBookmarkStoreAdapter = new MemoryBookmarkStoreAdapter();
 
 		const getProducts = new GetProducts({
 			async findAll() {
-				throw new Error("offline");
+				throw failure;
 			},
 		});
 
@@ -77,7 +89,7 @@ describe("catalog web driver", () => {
 			/>,
 		);
 
-		await expect(screen.findByText("offline")).resolves.toBeInstanceOf(HTMLElement);
+		await expect(screen.findByText(message)).resolves.toBeInstanceOf(HTMLElement);
 		expect(screen.queryByText("No products found")).toBeNull();
 	});
 

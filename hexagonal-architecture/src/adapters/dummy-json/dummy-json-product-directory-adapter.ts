@@ -1,4 +1,4 @@
-import { Product } from "../../hexagon";
+import { Product, ProductsUnavailableError } from "../../hexagon";
 import type { ProductDirectoryPort } from "../../hexagon";
 
 const PRODUCTS_URL = "https://dummyjson.com/products/";
@@ -39,6 +39,14 @@ export class DummyJsonProductDirectoryAdapter implements ProductDirectoryPort {
 	}
 
 	public async findAll(): Promise<readonly Product[]> {
+		try {
+			return await this.requestProducts();
+		} catch (error: unknown) {
+			throw new ProductsUnavailableError({ cause: error });
+		}
+	}
+
+	private async requestProducts(): Promise<readonly Product[]> {
 		const response = await this.get(PRODUCTS_URL, {
 			signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
 		});

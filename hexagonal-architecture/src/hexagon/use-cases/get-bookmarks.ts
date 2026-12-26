@@ -1,5 +1,5 @@
 import type { BookmarkStorePort } from "../ports/driven/bookmark-store-port";
-import type { GetBookmarksPort } from "../ports/driver/get-bookmarks-port";
+import type { GetBookmarksOutput, GetBookmarksPort } from "../ports/driver/get-bookmarks-port";
 
 /** Lists bookmarks independently of their storage technology. */
 export class GetBookmarks implements GetBookmarksPort {
@@ -9,7 +9,7 @@ export class GetBookmarks implements GetBookmarksPort {
 		this.bookmarkStore = bookmarkStore;
 	}
 
-	public async getBookmarks(): ReturnType<GetBookmarksPort["getBookmarks"]> {
+	public async getBookmarks(): Promise<GetBookmarksOutput> {
 		const bookmarks = await this.bookmarkStore.findAll();
 
 		return bookmarks.map((bookmark) => {

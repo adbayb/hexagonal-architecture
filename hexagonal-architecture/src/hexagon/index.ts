@@ -1,5 +1,6 @@
 export { Bookmark } from "./domain/bookmark";
 export { Product } from "./domain/product";
+export { ProductsUnavailableError } from "./domain/products-unavailable-error";
 export type { BookmarkStorePort } from "./ports/driven/bookmark-store-port";
 export type { ProductDirectoryPort } from "./ports/driven/product-directory-port";
 export type { GetBookmarksPort } from "./ports/driver/get-bookmarks-port";

@@ -30,10 +30,12 @@ export class Product {
 	}
 
 	/**
-	 * @param term - A normalized search term.
-	 * @returns Whether the title or brand contains the term.
+	 * @param query - A search query; case and surrounding whitespace are ignored.
+	 * @returns Whether the title or brand contains the query.
 	 */
-	public matches(term: string) {
+	public matches(query: string) {
+		const term = query.trim().toLowerCase();
+
 		return (
 			this.title.toLowerCase().includes(term) ||
 			this.brand?.toLowerCase().includes(term) === true

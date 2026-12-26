@@ -1,6 +1,7 @@
 import { describe, expect, test } from "vitest";
 import type { Bookmark } from "../domain/bookmark";
 import type { BookmarkStorePort } from "../ports/driven/bookmark-store-port";
+import { expectBookmarkStoreContract } from "../ports/driven/bookmark-store-port.contract";
 import { GetBookmarks } from "./get-bookmarks";
 import { ToggleBookmark } from "./toggle-bookmark";
 
@@ -8,6 +9,7 @@ class BookmarkStoreDouble implements BookmarkStorePort {
 	private bookmarks: Bookmark[] = [];
 
 	public async create(bookmark: Bookmark) {
+		await this.remove(bookmark.id);
 		this.bookmarks.push(bookmark);
 	}
 
@@ -23,6 +25,12 @@ class BookmarkStoreDouble implements BookmarkStorePort {
 }
 
 describe("bookmarks with a test double", () => {
+	test("should use a double that satisfies the bookmark store contract", async () => {
+		await expect(
+			expectBookmarkStoreContract(new BookmarkStoreDouble()),
+		).resolves.toBeUndefined();
+	});
+
 	test("should add and remove a bookmark visible through the other driver port", async () => {
 		const store = new BookmarkStoreDouble();
 		const toggle = new ToggleBookmark(store);

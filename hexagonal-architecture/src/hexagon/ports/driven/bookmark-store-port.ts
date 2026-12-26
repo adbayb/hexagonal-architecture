@@ -1,8 +1,10 @@
 import type { Bookmark } from "../../domain/bookmark";
 
-/** Stores bookmarks for the current application session. */
+/** Stores at most one bookmark per product. */
 export type BookmarkStorePort = {
+	/** Adds a bookmark, replacing any bookmark with the same id. */
 	create: (bookmark: Bookmark) => Promise<void>;
 	findAll: () => Promise<readonly Bookmark[]>;
+	/** Removes a bookmark; an unknown id has no effect. */
 	remove: (id: string) => Promise<void>;
 };

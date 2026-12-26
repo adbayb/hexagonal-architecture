@@ -1,38 +1,63 @@
-import assert from "node:assert/strict";
 import { readdir, readFile } from "node:fs/promises";
 import { dirname, relative, resolve, sep } from "node:path";
 import { fileURLToPath } from "node:url";
 import ts from "typescript";
-import { describe, test } from "vitest";
+import { describe, expect, test } from "vitest";
 
-const catalog = fileURLToPath(new URL(".", import.meta.url));
+const root = fileURLToPath(new URL(".", import.meta.url));
 
-const imports = (source: string, file: string): string[] => {
+// Paths are relative to `src/`; a trailing slash allows the whole folder.
+const getAllowedPaths = (file: string): readonly string[] => {
+	const [area, folder, side] = file.split("/");
+
+	if (area === "adapters") {
+		return ["hexagon/index", `adapters/${folder}/`];
+	}
+
+	if (area === "hosts") {
+		return ["hexagon/index", "adapters/", "hosts/"];
+	}
+
+	if (file === "hexagon/index.ts") {
+		return ["hexagon/"];
+	}
+
+	if (area === "hexagon" && folder === "domain") {
+		return ["hexagon/domain/"];
+	}
+
+	if (area === "hexagon" && folder === "ports") {
+		return ["hexagon/domain/", `hexagon/ports/${side}/`];
+	}
+
+	if (area === "hexagon" && folder === "use-cases") {
+		return ["hexagon/domain/", "hexagon/ports/", "hexagon/use-cases/"];
+	}
+
+	return [];
+};
+
+const getImports = (file: string, source: string): string[] => {
 	const tree = ts.createSourceFile(file, source, ts.ScriptTarget.Latest, true);
 	const modules: string[] = [];
 
 	const visit = (node: ts.Node) => {
-		if (
-			(ts.isImportDeclaration(node) || ts.isExportDeclaration(node)) &&
-			node.moduleSpecifier
-		) {
-			assert.ok(ts.isStringLiteral(node.moduleSpecifier), `${file}: non-literal module`);
-			modules.push(node.moduleSpecifier.text);
-		}
+		let specifier: ts.Node | undefined;
 
-		if (
+		if (ts.isImportDeclaration(node) || ts.isExportDeclaration(node)) {
+			specifier = node.moduleSpecifier;
+		} else if (ts.isImportTypeNode(node)) {
+			specifier = ts.isLiteralTypeNode(node.argument) ? node.argument.literal : node.argument;
+		} else if (
 			ts.isCallExpression(node) &&
 			(node.expression.kind === ts.SyntaxKind.ImportKeyword ||
 				(ts.isIdentifier(node.expression) && node.expression.text === "require"))
 		) {
-			const [argument] = node.arguments;
+			specifier = node.arguments[0] ?? node;
+		}
 
-			assert.ok(
-				node.arguments.length === 1 && argument && ts.isStringLiteral(argument),
-				`${file}: non-literal import`,
-			);
-
-			modules.push(argument.text);
+		if (specifier) {
+			modules.push(ts.isStringLiteral(specifier) ? specifier.text : "<non-literal>");
 		}
 
 		ts.forEachChild(node, visit);
@@ -43,79 +68,89 @@ const imports = (source: string, file: string): string[] => {
 	return modules;
 };
 
-const inside = (path: string, directory: string): boolean => {
-	const location = relative(directory, path);
+const getViolations = (file: string, source: string): string[] => {
+	const allowedPaths = getAllowedPaths(file);
 
-	return location !== ".." && !location.startsWith(`..${sep}`) && !location.startsWith(sep);
-};
-
-const sourceFiles = async (directory: string): Promise<string[]> => {
-	const entries = await readdir(directory, { withFileTypes: true });
-
-	const files = await Promise.all(
-		entries.map(async (entry) => {
-			const path = resolve(directory, entry.name);
-
-			if (entry.isDirectory()) {
-				return sourceFiles(path);
+	return getImports(file, source)
+		.filter((specifier) => {
+			if (!specifier.startsWith(".")) {
+				return file.startsWith("hexagon/") || specifier === "<non-literal>";
 			}
 
-			return entry.isFile() &&
-				(path.endsWith(".ts") || path.endsWith(".tsx")) &&
-				!path.includes(".test.")
-				? [path]
-				: [];
-		}),
-	);
+			const path = relative(root, resolve(root, dirname(file), specifier))
+				.split(sep)
+				.join("/");
 
-	return files.flat();
+			const target = path === "hexagon" ? "hexagon/index" : path;
+
+			return !allowedPaths.some((allowed) => {
+				return allowed.endsWith("/") ? target.startsWith(allowed) : target === allowed;
+			});
+		})
+		.map((specifier) => {
+			return `${file} must not import ${specifier}`;
+		});
 };
 
-const checkImports = async () => {
-	const hexagon = resolve(catalog, "hexagon");
-	const domain = resolve(hexagon, "domain");
-	const adapters = resolve(catalog, "adapters");
+const getProductionFiles = async (): Promise<string[]> => {
+	const files = await readdir(root, { recursive: true });
 
-	for (const file of await sourceFiles(catalog)) {
-		if (!inside(file, hexagon) && !inside(file, adapters)) {
-			continue;
-		}
-
-		for (const specifier of imports(await readFile(file, "utf8"), file)) {
-			if (inside(file, hexagon)) {
-				assert.ok(
-					specifier.startsWith("."),
-					`${file} imports external module ${specifier}`,
-				);
-
-				const target = resolve(dirname(file), specifier);
-
-				assert.ok(
-					inside(target, hexagon),
-					`${file} imports outside the hexagon: ${specifier}`,
-				);
-
-				if (inside(file, domain)) {
-					assert.ok(
-						inside(target, domain),
-						`${file} imports outside the domain: ${specifier}`,
-					);
-				}
-			} else if (specifier.startsWith(".")) {
-				const target = resolve(dirname(file), specifier);
-
-				assert.equal(
-					target,
-					hexagon,
-					`${file} imports outside the hexagon entry point: ${specifier}`,
-				);
-			}
-		}
-	}
+	return files
+		.map((file) => {
+			return file.split(sep).join("/");
+		})
+		.filter((file) => {
+			return /\.tsx?$/u.test(file) && !/\.(?:contract|test)\./u.test(file);
+		});
 };
 
 describe("architecture boundaries", () => {
-	test("should keep the hexagon independent and adapters behind its public entry point", async () => {
-		await assert.doesNotReject(checkImports());
+	test("should respect the dependency rule in every production file", async () => {
+		const files = await getProductionFiles();
+
+		const violations = await Promise.all(
+			files.map(async (file) => {
+				return getViolations(file, await readFile(resolve(root, file), "utf8"));
+			}),
+		);
+
+		expect(files).toContain("hexagon/index.ts");
+		expect(violations.flat()).toStrictEqual([]);
+	});
+
+	test.each([
+		["hexagon/domain/product.ts", "../ports/driven/product-directory-port"],
+		["hexagon/ports/driver/get-products-port.ts", "../../use-cases/get-products"],
+		["hexagon/ports/driver/get-products-port.ts", "../driven/product-directory-port"],
+		[
+			"hexagon/use-cases/get-products.ts",
+			"../../adapters/memory/memory-bookmark-store-adapter",
+		],
+		["hexagon/use-cases/get-products.ts", "react"],
+		["adapters/web/catalog-view.tsx", "../memory/memory-bookmark-store-adapter"],
+		["adapters/web/catalog-view.tsx", "../../hexagon/use-cases/get-products"],
+		["adapters/web/catalog-view.tsx", "../../hosts/web"],
+		["hosts/web/index.tsx", "../../hexagon/use-cases/get-products"],
+	])("should prevent %s from importing %s", (file, specifier) => {
+		for (const source of [
+			`import "${specifier}";`,
+			`export * from "${specifier}";`,
+			`void import("${specifier}");`,
+			`type Value = import("${specifier}").Value;`,
+		]) {
+			expect(getViolations(file, source)).toStrictEqual([
+				`${file} must not import ${specifier}`,
+			]);
+		}
+	});
+
+	test.each([
+		["hexagon/use-cases/get-products.ts", "../ports/driver/get-products-port"],
+		["adapters/dummy-json/dummy-json-product-directory-adapter.ts", "./schema"],
+		["adapters/web/catalog-view.tsx", "../../hexagon"],
+		["adapters/web/catalog-view.tsx", "react"],
+		["hosts/web/index.tsx", "../../adapters/web/catalog-view"],
+	])("should allow %s to import %s", (file, specifier) => {
+		expect(getViolations(file, `import "${specifier}";`)).toStrictEqual([]);
 	});
 });

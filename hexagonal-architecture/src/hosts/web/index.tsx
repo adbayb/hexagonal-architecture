@@ -2,8 +2,8 @@ import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
 import { DummyJsonProductDirectoryAdapter } from "../../adapters/dummy-json/dummy-json-product-directory-adapter";
 import { MemoryBookmarkStoreAdapter } from "../../adapters/memory/memory-bookmark-store-adapter";
+import { CatalogView } from "../../adapters/web/catalog-view";
 import { GetBookmarks, GetProducts, ToggleBookmark } from "../../hexagon";
-import { CatalogView } from "./views/catalog-view";
 
 const dummyJsonProductDirectoryAdapter = new DummyJsonProductDirectoryAdapter(
 	globalThis.fetch.bind(globalThis),

@@ -1,5 +1,6 @@
 import { describe, expect, test } from "vitest";
 import { Product } from "../domain/product";
+import { ProductsUnavailableError } from "../domain/products-unavailable-error";
 import type { ProductDirectoryPort } from "../ports/driven/product-directory-port";
 import type { GetProductsPort } from "../ports/driver/get-products-port";
 import { GetProducts } from "./get-products";
@@ -59,7 +60,7 @@ describe("get products with a test double", () => {
 	});
 
 	test("should propagate an unavailable catalog", async () => {
-		const failure = new Error("source unavailable");
+		const failure = new ProductsUnavailableError();
 
 		const unavailable: GetProductsPort = new GetProducts({
 			async findAll() {
@@ -67,8 +68,6 @@ describe("get products with a test double", () => {
 			},
 		});
 
-		await expect(unavailable.getProducts({ query: "", sort: "default" })).rejects.toThrow(
-			"source unavailable",
-		);
+		await expect(unavailable.getProducts({ query: "", sort: "default" })).rejects.toBe(failure);
 	});
 });

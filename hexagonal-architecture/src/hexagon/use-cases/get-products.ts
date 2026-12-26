@@ -1,5 +1,9 @@
 import type { ProductDirectoryPort } from "../ports/driven/product-directory-port";
-import type { GetProductsPort } from "../ports/driver/get-products-port";
+import type {
+	GetProductsInput,
+	GetProductsOutput,
+	GetProductsPort,
+} from "../ports/driver/get-products-port";
 
 /** Filters and sorts the catalog without knowing its source. */
 export class GetProducts implements GetProductsPort {
@@ -9,14 +13,11 @@ export class GetProducts implements GetProductsPort {
 		this.productDirectory = productDirectory;
 	}
 
-	public async getProducts(
-		input: Parameters<GetProductsPort["getProducts"]>[0],
-	): ReturnType<GetProductsPort["getProducts"]> {
+	public async getProducts(input: GetProductsInput): Promise<GetProductsOutput> {
 		const products = await this.productDirectory.findAll();
-		const term = input.query.trim().toLowerCase();
 
 		const matching = products.filter((product) => {
-			return product.matches(term);
+			return product.matches(input.query);
 		});
 
 		const ordered =

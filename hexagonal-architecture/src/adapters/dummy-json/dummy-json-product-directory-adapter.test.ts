@@ -1,4 +1,5 @@
-import { describe, expect, test, vi } from "vitest";
+import { assert, describe, expect, test, vi } from "vitest";
+import { ProductsUnavailableError } from "../../hexagon";
 import { DummyJsonProductDirectoryAdapter } from "./dummy-json-product-directory-adapter";
 
 describe("dummyJSON product directory", () => {
@@ -24,17 +25,51 @@ describe("dummyJSON product directory", () => {
 		]);
 	});
 
-	test("should reject service errors and malformed data", async () => {
-		const get = vi
-			.fn<typeof fetch>()
-			.mockResolvedValueOnce(new Response("", { status: 503 }))
-			.mockResolvedValueOnce(Response.json({ products: [{ id: 1 }] }))
-			.mockResolvedValueOnce(Response.json({ products: "invalid" }));
+	test.each([
+		[
+			"a network failure",
+			async () => {
+				throw new TypeError("offline");
+			},
+			"offline",
+		],
+		[
+			"an HTTP error",
+			async () => {
+				return new Response("", { status: 503 });
+			},
+			"HTTP 503",
+		],
+		[
+			"malformed JSON",
+			async () => {
+				return new Response("{");
+			},
+			"JSON",
+		],
+		[
+			"an invalid product",
+			async () => {
+				return Response.json({ products: [{ id: 1 }] });
+			},
+			"invalid product",
+		],
+		[
+			"an invalid catalog",
+			async () => {
+				return Response.json({ products: "invalid" });
+			},
+			"invalid catalog",
+		],
+	])("should report %s as unavailable products and keep its cause", async (_, get, reason) => {
+		const failure: unknown = await new DummyJsonProductDirectoryAdapter(get)
+			.findAll()
+			.catch((error: unknown) => {
+				return error;
+			});
 
-		const adapter = new DummyJsonProductDirectoryAdapter(get);
-
-		await expect(adapter.findAll()).rejects.toThrow("HTTP 503");
-		await expect(adapter.findAll()).rejects.toThrow("invalid product");
-		await expect(adapter.findAll()).rejects.toThrow("invalid catalog");
+		assert(failure instanceof ProductsUnavailableError);
+		expect(failure.message).toBe("Products are unavailable");
+		expect(String(failure.cause)).toContain(reason);
 	});
 });

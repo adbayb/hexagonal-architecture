@@ -19,7 +19,8 @@ import {
 	VisuallyHidden,
 } from "@adbayb/design-system";
 import { useEffect, useRef, useState } from "react";
-import type { GetBookmarksPort, GetProductsPort, ToggleBookmarkPort } from "../../../hexagon";
+import { ProductsUnavailableError } from "../../hexagon";
+import type { GetBookmarksPort, GetProductsPort, ToggleBookmarkPort } from "../../hexagon";
 
 type Bookmark = Awaited<ReturnType<GetBookmarksPort["getBookmarks"]>>[number];
 
@@ -63,7 +64,9 @@ export const CatalogView = ({ getBookmarks, getProducts, toggleBookmark }: Catal
 					setItems([]);
 
 					setProductError(
-						error instanceof Error ? error.message : "Unable to load products",
+						error instanceof ProductsUnavailableError
+							? "The catalog is currently unavailable. Try again later."
+							: "Unable to load products",
 					);
 
 					setIsLoading(false);
@@ -89,11 +92,9 @@ export const CatalogView = ({ getBookmarks, getProducts, toggleBookmark }: Catal
 				if (active && revision === bookmarkRevision.current) {
 					setSaved(result);
 				}
-			} catch (error: unknown) {
+			} catch {
 				if (active && revision === bookmarkRevision.current) {
-					setBookmarkError(
-						error instanceof Error ? error.message : "Unable to load bookmarks",
-					);
+					setBookmarkError("Unable to load bookmarks");
 				}
 			}
 		};
@@ -118,8 +119,8 @@ export const CatalogView = ({ getBookmarks, getProducts, toggleBookmark }: Catal
 			await toggleBookmark.toggleBookmark(item);
 			setSaved(await getBookmarks.getBookmarks());
 			setBookmarkError("");
-		} catch (error: unknown) {
-			setBookmarkError(error instanceof Error ? error.message : "Unable to update bookmarks");
+		} catch {
+			setBookmarkError("Unable to update bookmarks");
 		}
 
 		pending.current = false;
