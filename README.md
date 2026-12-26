@@ -50,7 +50,7 @@ Use the Node.js and pnpm versions in the root `package.json`.
 
 The workspace uses the [Stack single-project template](https://github.com/adbayb/stack/tree/main/stack/templates/single-project), React, the [design system](https://github.com/adbayb/design-system), Vite, Vitest, pnpm and Turborepo.
 
-The application structure and naming follow [Ma future commune](https://github.com/adbayb/ma-future-commune): one `hexagon/` and provider-oriented `adapters/`. Composition and views live in `hosts/`, the name used by [Clean Architecture](https://github.com/adbayb/clean-architecture) for the same role; Garrido de Paz's guide calls it startup. The catalog and bookmarks demonstrate the same user-facing behavior as [Clean Architecture](https://github.com/adbayb/clean-architecture), using a different architecture for comparison.
+The application structure and naming follow [Ma future commune](https://github.com/adbayb/ma-future-commune): one `hexagon/` and provider-oriented `adapters/`. Composition lives in `hosts/`, the name used by [Clean Architecture](https://github.com/adbayb/clean-architecture) for the same role; Garrido de Paz's guide calls it startup. Views are driver adapters, so they live in `adapters/`, not in the host. The catalog and bookmarks demonstrate the same user-facing behavior as [Clean Architecture](https://github.com/adbayb/clean-architecture), using a different architecture for comparison.
 
 <br>
 
@@ -199,6 +199,21 @@ sequenceDiagram
 ```
 
 For a bookmark, the view calls `ToggleBookmark`, which reads the driven store and creates or removes a `Bookmark`. The view then calls `GetBookmarks` and updates both the cards and the drawer. It ignores a late initial bookmark response once a toggle has started.
+
+#### Views are driver adapters
+
+Implement a view as a driver adapter in `adapters/<technology>/`, not inside a host. Cockburn's article gives a graphical user interface as an example of an adapter: it translates a person's actions into calls to a port. A host has a different job: it chooses the implementations, connects them, and starts the driver.
+
+| Question                  | View in `adapters/web/`                             | Host in `hosts/web/`                                  |
+| ------------------------- | --------------------------------------------------- | ----------------------------------------------------- |
+| What does it do?          | Calls driver ports and renders their results.       | Creates adapters and use cases, then mounts the view. |
+| What may it import?       | The hexagon entry point, its own folder, and React. | The hexagon entry point and any adapter.              |
+| When does it change?      | When the interaction or presentation changes.       | When an implementation or its lifetime changes.       |
+| How does it get its data? | Through driver ports received as props.             | It does not handle application data.                  |
+
+Keeping them apart lets a view run against test doubles, lets several hosts reuse it, and stops it from reaching a driven adapter directly. The architecture test enforces that last rule for everything in `adapters/`; a view placed in a host would escape it, because hosts may import every adapter.
+
+A view calls driver ports but does not implement them: the use cases do. Only driven adapters implement a port.
 
 #### Composition and lifetime
 
@@ -482,7 +497,7 @@ Here "acceptance" means driving the isolated hexagon, not an end-to-end browser 
 
 To add another driven technology, implement an existing driven port in its own adapter, map the external representation at that boundary, test success and failure behavior, and wire it in the host. Keep the existing isolated tests: they should not need the new device. A durable or shared bookmark store would also need an atomic toggle or another concurrency strategy; the current read-then-write operation alone is not sufficient for multiple clients.
 
-To add another driver, call the existing driver ports from an adapter for that technology and provide a host in `hosts/<driver>/` that supplies its dependencies. Do not have the new driver call the product directory or bookmark store directly: that bypasses the use cases. Add driver-specific tests alongside the adapter.
+To add another driver, call the existing driver ports from an adapter in `adapters/<technology>/`, including any views, and provide a host in `hosts/<driver>/` that supplies its dependencies. Do not have the new driver call the product directory or bookmark store directly: that bypasses the use cases. Add driver-specific tests alongside the adapter.
 
 To add application behavior, define the conversation at a driver port, write isolated scenarios using driven-port doubles, and implement the use case and domain changes before connecting any required real adapter. The current [architecture test](./hexagonal-architecture/src/architecture.test.ts) checks part of the dependency rule; extend its checks if the layout or import conventions change.
 
