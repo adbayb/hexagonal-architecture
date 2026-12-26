@@ -1,9 +1,15 @@
-export type GetProductsInput = {
+/** Searches products and optionally sorts them by price. */
+export type GetProductsPort = {
+	/** Rejects with `ProductsUnavailableError` when the catalog cannot be read. */
+	getProducts: (input: GetProductsInput) => Promise<GetProductsOutput>;
+};
+
+type GetProductsInput = {
 	query: string;
 	sort: "ascending" | "default" | "descending";
 };
 
-export type GetProductsOutput = readonly {
+type GetProductsOutput = readonly {
 	id: string;
 	title: string;
 	brand: string | undefined;
@@ -11,9 +17,3 @@ export type GetProductsOutput = readonly {
 	price: number;
 	thumbnail: string;
 }[];
-
-/** Searches products and optionally sorts them by price. */
-export type GetProductsPort = {
-	/** Rejects with `ProductsUnavailableError` when the catalog cannot be read. */
-	getProducts: (input: GetProductsInput) => Promise<GetProductsOutput>;
-};

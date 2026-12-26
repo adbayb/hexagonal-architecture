@@ -138,7 +138,7 @@ The hexagon separates domain entities from use cases, following the layouts illu
 | Driver ports          | Define the operations that a user or test can request.                           | A driver depends on a purpose-specific contract instead of a concrete use case. |
 | Driven ports          | Define the product directory and bookmark operations needed by the use cases.    | The application defines its needs; providers adapt to them.                     |
 
-Domain files export entity classes. Port files export their port type and its named input and output types. `hexagon/index.ts` exposes only what adapters and hosts use: the `Product` class, the `Bookmark` type, domain errors, port types, and use cases. Input and output types stay out of the entry point; drivers derive them from the port types. Constructors inject driven ports into the use cases; the host injects driver ports into the view. This is dependency inversion on both sides: the component initiating a call knows the port, not the concrete implementation.
+Domain files export entity classes. Port files export only their port type and keep input and output types private. `hexagon/index.ts` exposes only what adapters and hosts use: the `Product` class, the `Bookmark` type, domain errors, port types, and use cases. Use cases and drivers derive input and output types from the port types. Constructors inject driven ports into the use cases; the host injects driver ports into the view. This is dependency inversion on both sides: the component initiating a call knows the port, not the concrete implementation.
 
 #### Driver ports
 
