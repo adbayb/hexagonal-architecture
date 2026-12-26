@@ -41,7 +41,7 @@ Focused: `pnpm check --filter <code|formatting> [files...]` (files only apply to
 
 ### Testing
 
-- Use Vitest for tests; Node's strict assertions are also used in the existing suite.
+- Use Vitest for tests.
 - Run `pnpm check` and `pnpm test` before finishing; fix regressions, report pre-existing failures.
 - Test design and baseline handling: `software-design` reference `testing-refactoring.md`.
 

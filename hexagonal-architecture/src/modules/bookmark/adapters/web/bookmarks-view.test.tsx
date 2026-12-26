@@ -1,8 +1,8 @@
 // @vitest-environment jsdom
 import { DesignSystemProvider } from "@adbayb/design-system";
-import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import type { ReactNode } from "react";
-import { afterEach, describe, expect, test } from "vitest";
+import { afterEach, describe, expect, test, vi } from "vitest";
 import { GetBookmarks, ToggleBookmark } from "../../hexagon";
 import type { GetBookmarksPort, ToggleBookmarkPort } from "../../hexagon";
 import { MemoryBookmarkStoreAdapter } from "../memory/memory-bookmark-store-adapter";
@@ -90,5 +90,94 @@ describe("bookmark web driver", () => {
 		expect(screen.getByRole<HTMLButtonElement>("button", { name: "Bookmark" }).disabled).toBe(
 			false,
 		);
+	});
+
+	test("should not let a late initial load overwrite a newer bookmark", async () => {
+		const initial =
+			Promise.withResolvers<Awaited<ReturnType<GetBookmarksPort["getBookmarks"]>>>();
+
+		renderBookmarks({
+			getBookmarks: {
+				getBookmarks: vi
+					.fn<GetBookmarksPort["getBookmarks"]>()
+					.mockReturnValueOnce(initial.promise)
+					.mockResolvedValueOnce([{ id: "1", title: "Keyboard" }]),
+			},
+			toggleBookmark: {
+				async toggleBookmark() {
+					/* Empty */
+				},
+			},
+		});
+
+		fireEvent.click(screen.getByRole("button", { name: "Bookmark" }));
+		await screen.findByRole("button", { name: "Bookmarks (1)" });
+
+		await act(async () => {
+			initial.resolve([]);
+		});
+
+		expect(screen.getByRole("button", { name: "Bookmarks (1)" })).toBeInstanceOf(HTMLElement);
+	});
+
+	test("should ignore another toggle while one is pending", async () => {
+		const pending = Promise.withResolvers<undefined>();
+		let toggleCount = 0;
+
+		renderBookmarks({
+			getBookmarks: new GetBookmarks(new MemoryBookmarkStoreAdapter()),
+			toggleBookmark: {
+				async toggleBookmark() {
+					toggleCount += 1;
+					await pending.promise;
+				},
+			},
+		});
+
+		const button = screen.getByRole("button", { name: "Bookmark" });
+
+		// Both clicks happen before React can disable the button.
+		await act(async () => {
+			button.click();
+			button.click();
+		});
+
+		expect(toggleCount).toBe(1);
+
+		await act(async () => {
+			pending.resolve(undefined);
+		});
+	});
+
+	test("should show an update error in the drawer and clear it after a success", async () => {
+		const toggleBookmark = vi
+			.fn<ToggleBookmarkPort["toggleBookmark"]>()
+			.mockRejectedValueOnce(new Error("internal detail"))
+			.mockResolvedValueOnce();
+
+		renderBookmarks({
+			getBookmarks: {
+				async getBookmarks() {
+					return [{ id: "1", title: "Keyboard" }];
+				},
+			},
+			toggleBookmark: { toggleBookmark },
+		});
+
+		fireEvent.click(await screen.findByRole("button", { name: "Bookmarks (1)" }));
+
+		const dialog = await screen.findByRole("dialog");
+
+		fireEvent.click(within(dialog).getByRole("button", { name: "Remove" }));
+
+		await expect(
+			within(dialog).findByText("Unable to update bookmarks"),
+		).resolves.toBeInstanceOf(HTMLElement);
+
+		fireEvent.click(within(dialog).getByRole("button", { name: "Remove" }));
+
+		await waitFor(() => {
+			expect(screen.queryByText("Unable to update bookmarks")).toBeNull();
+		});
 	});
 });

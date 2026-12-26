@@ -109,6 +109,15 @@ const getImports = (file: string, source: string): string[] => {
 		ImportExpression(node) {
 			addModule(node.source);
 		},
+		MemberExpression(node) {
+			if (
+				node.object.type === "MetaProperty" &&
+				node.property.type === "Identifier" &&
+				node.property.name === "glob"
+			) {
+				modules.push("<non-literal>");
+			}
+		},
 		MetaProperty(node) {
 			if (node.meta.name === "import") {
 				modules.push("import.meta");
@@ -244,7 +253,7 @@ describe("architecture boundaries", () => {
 		expect(getViolations(file, `import "${specifier}";`)).toStrictEqual([]);
 	});
 
-	test.each(["void import(path);", "require(path);"])(
+	test.each(["void import(path);", "require(path);", 'import.meta.glob("../dummy-json/*.ts");'])(
 		"should prevent imports that cannot be checked: %s",
 		(source) => {
 			expect(

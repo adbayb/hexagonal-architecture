@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
-import { act, fireEvent, screen } from "@testing-library/react";
-import { afterEach, describe, expect, test, vi } from "vitest";
+import { act, fireEvent, screen, within } from "@testing-library/react";
+import { afterEach, assert, describe, expect, test, vi } from "vitest";
 
 describe("web host", () => {
 	afterEach(() => {
@@ -13,7 +13,10 @@ describe("web host", () => {
 			expect(this).toBe(globalThis);
 
 			return Response.json({
-				products: [{ id: 1, title: "Phone", price: 99, thumbnail: "image" }],
+				products: [
+					{ id: 1, title: "Phone", price: 99, thumbnail: "image" },
+					{ id: 2, title: "Phone", price: 49, thumbnail: "image" },
+				],
 			});
 		});
 
@@ -26,10 +29,20 @@ describe("web host", () => {
 			await import("./index");
 		});
 
-		fireEvent.click(await screen.findByRole("button", { name: "Bookmark" }));
+		const [firstButton] = await screen.findAllByRole("button", { name: "Bookmark" });
 
-		await expect(
-			screen.findByRole("button", { name: "Bookmarks (1)" }),
-		).resolves.toBeInstanceOf(HTMLElement);
+		assert(firstButton);
+		fireEvent.click(firstButton);
+
+		const counter = await screen.findByRole("button", { name: "Bookmarks (1)" });
+
+		// Products are bookmarked by id: the other one with the same title is not affected.
+		expect(screen.getAllByRole("button", { name: "Remove" })).toHaveLength(1);
+		expect(screen.getAllByRole("button", { name: "Bookmark" })).toHaveLength(1);
+		fireEvent.click(counter);
+
+		const dialog = await screen.findByRole("dialog");
+
+		expect(within(dialog).getByText("Phone")).toBeInstanceOf(HTMLElement);
 	});
 });

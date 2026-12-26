@@ -140,7 +140,7 @@ A module groups one business capability: its hexagon, its adapters, and its test
 
 The two modules meet only on the page. `GetProductsView` leaves room for an action in each product card through its `actionSlot` prop, and the host fills it with `BookmarkButton`. The catalog does not know that bookmarks exist, and the bookmark module receives only a product's ID and title.
 
-If a use case ever needs data from another module, declare a driven port in the module that needs it, then implement that port in the host by calling the other module's driver port. The dependency stays explicit, and both hexagons stay isolated.
+If a use case ever needs data from another module, declare a driven port in the module that needs it, then implement that port in the host by calling the other module's driver port. This small bridge is the one adapter that belongs in a host, because only the host may know both modules. If the bridge is a class, export the port type from the module's `index.ts` so that it can implement it. The dependency stays explicit, and both hexagons stay isolated.
 
 These boundaries also define a scope of work: a team or a coding agent can own one module and its tests, and coordinate only when a module's `index.ts` or a host changes. A single small application does not need modules for that reason alone; here they also make the architectures comparable.
 
@@ -159,7 +159,7 @@ These boundaries also define a scope of work: a team or a coding agent can own o
 
 Dependency direction is a source-code property. The runtime direction of a call can go outward: `GetProducts` calls `ProductDirectoryPort.findAll()`, which executes the injected adapter. The use case still imports the port, not the adapter. TypeScript's `implements` checks the shape of the class; it does not select or instantiate an implementation.
 
-The [architecture test](https://github.com/adbayb/hexagonal-architecture/blob/main/hexagonal-architecture/src/architecture.test.ts) inspects production `.ts` and `.tsx` imports and re-exports, including literal dynamic imports and `require` calls. It checks paths, not the behavior behind an interface: it does not prove that a port implementation is correct. Device globals such as `fetch` or `document` are covered separately by a lint rule in [`oxlint.config.ts`](https://github.com/adbayb/hexagonal-architecture/blob/main/oxlint.config.ts), which lists the globals the hexagon must not use. The web host composes both sides, but reaches them only through the module APIs. Test and contract files are excluded from the dependency scan, and production files must not import them. The hexagon must not use `import.meta`, which the bundler provides, or contain `.tsx` files, because JSX depends on React without a written import.
+The [architecture test](https://github.com/adbayb/hexagonal-architecture/blob/main/hexagonal-architecture/src/architecture.test.ts) inspects production `.ts` and `.tsx` imports and re-exports, including literal dynamic imports and `require` calls. It checks paths, not the behavior behind an interface: it does not prove that a port implementation is correct. Device globals such as `fetch` or `document` are covered separately by a lint rule in [`oxlint.config.ts`](https://github.com/adbayb/hexagonal-architecture/blob/main/oxlint.config.ts), which lists the globals the hexagon must not use. The web host composes both sides, but reaches them only through the module APIs. Test and contract files are excluded from the dependency scan, and production files must not import them. No production file may use `import.meta.glob`, whose imports cannot be checked. The hexagon must not use `import.meta` at all, because the bundler provides it, or contain `.tsx` files, because JSX depends on React without a written import.
 
 ### Domain, use cases, and ports
 
@@ -240,12 +240,12 @@ For a bookmark, `BookmarksProvider` calls `ToggleBookmark`, which reads the driv
 
 Implement a view as a driver adapter in its module's `adapters/<technology>/`, not inside a host. Cockburn's article gives a graphical user interface as an example of an adapter: it translates a person's actions into calls to a port. A host has a different job: it chooses the implementations, connects them, and starts the driver.
 
-| Question                  | View in `adapters/web/`                         | Host in `hosts/web/`                               |
-| ------------------------- | ----------------------------------------------- | -------------------------------------------------- |
-| What does it do?          | Calls driver ports and renders their results.   | Creates adapters and use cases, arranges views.    |
-| What may it import?       | Its hexagon entry point, its own folder, React. | Module APIs, React, and the design system.         |
-| When does it change?      | When the interaction or presentation changes.   | When an implementation or the page layout changes. |
-| How does it get its data? | Through driver ports received as props.         | It does not handle application data.               |
+| Question                  | View in `adapters/web/`                                                | Host in `hosts/web/`                               |
+| ------------------------- | ---------------------------------------------------------------------- | -------------------------------------------------- |
+| What does it do?          | Calls driver ports and renders their results.                          | Creates adapters and use cases, arranges views.    |
+| What may it import?       | Its hexagon entry point, its own folder, React, and the design system. | Module APIs, React, and the design system.         |
+| When does it change?      | When the interaction or presentation changes.                          | When an implementation or the page layout changes. |
+| How does it get its data? | Through driver ports received as props.                                | It does not handle application data.               |
 
 Keeping them apart lets a view run against test doubles, lets several hosts reuse it, and stops it from reaching a driven adapter directly. The architecture test enforces that last rule for everything in `adapters/`; a view placed in a host would escape it, because hosts may import the driven adapters every module exposes.
 
