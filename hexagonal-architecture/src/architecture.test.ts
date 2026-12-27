@@ -235,7 +235,7 @@ describe("architecture boundaries", () => {
 
 	test.each([
 		["modules/catalog/hexagon/use-cases/get-products.ts", "../ports/driver/get-products"],
-		["modules/catalog/adapters/dummy-json/dummy-json-product-directory.ts", "./schema"],
+		["modules/catalog/index.ts", "./adapters/dummy-json/dummy-json-product-directory"],
 		["modules/catalog/adapters/web/get-products-view.tsx", "../../hexagon"],
 		["modules/catalog/adapters/web/get-products-view.tsx", "../../hexagon/index.ts"],
 		["modules/catalog/adapters/web/get-products-view.tsx", "../../hexagon/index.js"],
