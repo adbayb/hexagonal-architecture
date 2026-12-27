@@ -9,7 +9,7 @@ Scaffolded with `@adbayb/stack`; workflow scripts delegate to the `stack` binary
 
 - `hexagonal-architecture`: An hexagonal architecture example to implement testable and evolutive systems.
 - Repository: `git@github.com:adbayb/hexagonal-architecture.git` (`adbayb/hexagonal-architecture`).
-- `hexagonal-architecture/`: private React catalog website; `src/hexagon/`, `src/adapters/`, and `src/hosts/` hold the application, adapters, and composition. Tests are colocated with the code they exercise.
+- `hexagonal-architecture/`: private React catalog website; `src/modules/<module>/` holds one business capability with its own `hexagon/`, `adapters/`, and public `index.ts`; `src/hosts/` composes the modules. A module never imports another module. Work on one module at a time: only its `index.ts` and the hosts affect others. Tests are colocated with the code they exercise.
 - Root configs: `oxlint.config.ts` extends the `@adbayb/stack` preset, `oxfmt.config.ts` re-exports its preset, `tsconfig.json` extends the shared preset, and `turbo.json` is local. Extend, don't replace.
 - Workspace: `hexagonal-architecture` (`pnpm-workspace.yaml`, `saveExact`). Add nested `AGENTS.md` for package-specific rules; nearest wins.
 
@@ -32,7 +32,6 @@ Root scripts are thin wrappers; use them, not raw tools.
 - `pnpm fix` -> `stack fix`: cached build, then oxlint + oxfmt autofix.
 - `pnpm test` -> `stack test`: turbo tests, build first.
 - `pnpm start` previews the production build; `pnpm watch` starts Vite for development.
-- `pnpm --filter hexagonal-architecture test:hexagon` runs the isolated acceptance tests.
 - `pnpm migrate` -> `stack migrate`: bumps `@adbayb/stack` to latest, then 3-way merges its template changes; resolve conflict markers, keep intentional local edits.
 - `pnpm clean` -> `stack clean`: removes git-ignored files and `node_modules/.cache`; keeps installed dependencies/`.env*`; never hand-delete `dist/`.
 - `pnpm release:changelog` adds a changeset; `release:{version,snapshot,publish}` run only in `.github/workflows/continuous-delivery.yml`.
@@ -41,7 +40,8 @@ Focused: `pnpm check --filter <code|formatting> [files...]` (files only apply to
 
 ### Testing
 
-- Use Vitest for tests; Node's strict assertions are also used in the existing suite.
+- Use Vitest for tests.
+- When a driven port has a shared `.contract.ts` helper, invoke it from the adapter and test-double `.test.ts` files.
 - Run `pnpm check` and `pnpm test` before finishing; fix regressions, report pre-existing failures.
 - Test design and baseline handling: `software-design` reference `testing-refactoring.md`.
 
@@ -50,6 +50,8 @@ Focused: `pnpm check --filter <code|formatting> [files...]` (files only apply to
 Use `pnpm fix` for formatting and lint autofixes; never hand-format.
 
 Name files/folders in kebab-case unless tooling-mandated (`README.md`).
+
+Follow the [README naming conventions](./README.md#components-and-naming-conventions): omit `-port` and `-adapter` from filenames, retain `Port` on port types and `Adapter` on driven adapter classes, and name use cases for their action without a `UseCase` suffix. Name driven adapters for their implementation (technology, data source, or mechanism) and port role.
 
 Design/style defaults: the `software-design` skill (SKILL.md + references). Load the repo copy when present; otherwise ask before installing it (`pnpm dlx skills add adbayb/stack --skill software-design -g`). Add repo-specific rules here; if it cannot load, follow local conventions and ask before structural changes.
 
