@@ -1,6 +1,6 @@
 import { Bookmark } from "../domain/bookmark";
-import type { BookmarkStorePort } from "../ports/driven/bookmark-store-port";
-import type { ToggleBookmarkPort } from "../ports/driver/toggle-bookmark-port";
+import type { BookmarkStorePort } from "../ports/driven/bookmark-store";
+import type { ToggleBookmarkPort } from "../ports/driver/toggle-bookmark";
 
 /** Toggles one product's bookmark. */
 export class ToggleBookmark implements ToggleBookmarkPort {

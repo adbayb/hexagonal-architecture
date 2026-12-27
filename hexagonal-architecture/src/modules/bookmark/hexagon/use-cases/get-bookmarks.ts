@@ -1,5 +1,5 @@
-import type { BookmarkStorePort } from "../ports/driven/bookmark-store-port";
-import type { GetBookmarksPort } from "../ports/driver/get-bookmarks-port";
+import type { BookmarkStorePort } from "../ports/driven/bookmark-store";
+import type { GetBookmarksPort } from "../ports/driver/get-bookmarks";
 
 /** Lists bookmarks independently of their storage technology. */
 export class GetBookmarks implements GetBookmarksPort {

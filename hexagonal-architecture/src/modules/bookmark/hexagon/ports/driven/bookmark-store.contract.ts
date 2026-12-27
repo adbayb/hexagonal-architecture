@@ -1,6 +1,6 @@
 import { expect } from "vitest";
 import { Bookmark } from "../../domain/bookmark";
-import type { BookmarkStorePort } from "./bookmark-store-port";
+import type { BookmarkStorePort } from "./bookmark-store";
 
 const summarizeAll = async (store: BookmarkStorePort) => {
 	const bookmarks = await store.findAll();
@@ -15,7 +15,7 @@ const summarizeAll = async (store: BookmarkStorePort) => {
  *
  * @param store - An empty store.
  */
-export const expectBookmarkStoreContract = async (store: BookmarkStorePort) => {
+export const testBookmarkStoreContract = async (store: BookmarkStorePort) => {
 	await store.create(new Bookmark({ id: "1", title: "Phone" }));
 	await store.create(new Bookmark({ id: "2", title: "Lamp" }));
 	await store.create(new Bookmark({ id: "1", title: "Smartphone" }));

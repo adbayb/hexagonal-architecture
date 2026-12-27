@@ -220,10 +220,10 @@ describe("architecture boundaries", () => {
 		["hosts/web/index.tsx", "../../modules/catalog/adapters/web/get-products-view"],
 		[
 			"modules/bookmark/hexagon/use-cases/toggle-bookmark.ts",
-			"../ports/driven/bookmark-store-port.contract",
+			"../ports/driven/bookmark-store.contract",
 		],
-		["modules/bookmark/hexagon/index.ts", "./ports/driven/bookmark-store-port.contract.ts"],
-		["modules/bookmark/hexagon/index.ts", "./ports/driven/bookmark-store-port.contract.js"],
+		["modules/bookmark/hexagon/index.ts", "./ports/driven/bookmark-store.contract.ts"],
+		["modules/bookmark/hexagon/index.ts", "./ports/driven/bookmark-store.contract.js"],
 		["modules/bookmark/index.ts", "./adapters/web/bookmarks-view.test"],
 	])("should prevent %s from importing %s", (file, specifier) => {
 		for (const source of [

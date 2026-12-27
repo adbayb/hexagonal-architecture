@@ -38,10 +38,9 @@ Use the Node.js and pnpm versions in the root `package.json`.
     pnpm start
     ```
 
-3. Run the isolated hexagon scenarios and the complete checks:
+3. Run the complete checks:
 
     ```bash
-    pnpm --filter hexagonal-architecture test:hexagon
     pnpm test
     pnpm check
     ```
@@ -116,27 +115,27 @@ The modules in this example ship as one application. Compared with [microservice
 
 ### Components and naming conventions
 
-The hexagon separates domain entities from use cases, an internal organization choice rather than a requirement of the pattern. Driver ports describe capabilities such as [`GetProductsPort`](https://github.com/adbayb/hexagonal-architecture/blob/main/hexagonal-architecture/src/modules/catalog/hexagon/ports/driver/get-products-port.ts); driven ports describe needs such as [`ProductDirectoryPort`](https://github.com/adbayb/hexagonal-architecture/blob/main/hexagonal-architecture/src/modules/catalog/hexagon/ports/driven/product-directory-port.ts) and [`BookmarkStorePort`](https://github.com/adbayb/hexagonal-architecture/blob/main/hexagonal-architecture/src/modules/bookmark/hexagon/ports/driven/bookmark-store-port.ts).
+The hexagon separates domain entities from use cases, an internal organization choice rather than a requirement of the pattern. Driver ports describe capabilities such as [`GetProductsPort`](https://github.com/adbayb/hexagonal-architecture/blob/main/hexagonal-architecture/src/modules/catalog/hexagon/ports/driver/get-products-port.ts); driven ports describe needs such as [`ProductDirectoryPort`](https://github.com/adbayb/hexagonal-architecture/blob/main/hexagonal-architecture/src/modules/catalog/hexagon/ports/driven/product-directory-port.ts) and [`BookmarkStorePort`](https://github.com/adbayb/hexagonal-architecture/blob/main/hexagonal-architecture/src/modules/bookmark/hexagon/ports/driven/bookmark-store.ts).
 
 [`Product`](https://github.com/adbayb/hexagonal-architecture/blob/main/hexagonal-architecture/src/modules/catalog/hexagon/domain/product.ts) and [`Bookmark`](https://github.com/adbayb/hexagonal-architecture/blob/main/hexagonal-architecture/src/modules/bookmark/hexagon/domain/bookmark.ts) validate their data; use cases coordinate them through the ports. Prices use JavaScript numbers rather than exact monetary arithmetic, so financial calculations would need an explicit precision and rounding policy.
 
 The [DummyJSON adapter](https://github.com/adbayb/hexagonal-architecture/blob/main/hexagonal-architecture/src/modules/catalog/adapters/dummy-json/dummy-json-product-directory-adapter.ts) uses the endpoint's default page, not the entire remote catalog. Each search or sort requests products again, with a ten-second timeout. Failed requests or invalid responses produce `ProductCatalogUnavailableError` with the original error as its cause; they do not appear as an empty catalog.
 
-The [memory bookmark adapter](https://github.com/adbayb/hexagonal-architecture/blob/main/hexagonal-architecture/src/modules/bookmark/adapters/memory/memory-bookmark-store-adapter.ts) is shared by both bookmark use cases but is neither durable nor synchronized across tabs. Its read-then-write toggle is not atomic for multiple clients. The [web host](https://github.com/adbayb/hexagonal-architecture/blob/main/hexagonal-architecture/src/hosts/web/index.tsx) wires the adapters, use cases, and views.
+The [memory bookmark adapter](https://github.com/adbayb/hexagonal-architecture/blob/main/hexagonal-architecture/src/modules/bookmark/adapters/memory/memory-bookmark-store.ts) is shared by both bookmark use cases but is neither durable nor synchronized across tabs. Its read-then-write toggle is not atomic for multiple clients. The [web host](https://github.com/adbayb/hexagonal-architecture/blob/main/hexagonal-architecture/src/hosts/web/index.tsx) wires the adapters, use cases, and views.
 
 Paths are relative to `src/modules/<module>/`, except the host:
 
-| Element            | Description                                                                                          | File                                         | Example                                     |
-| ------------------ | ---------------------------------------------------------------------------------------------------- | -------------------------------------------- | ------------------------------------------- |
-| Entity             | Models domain data and enforces business invariants.                                                 | `hexagon/domain/<entity>.ts`                 | `Product`, `Bookmark`                       |
-| Driver port        | An inbound port (API) defining how a driver requests application behavior.                           | `hexagon/ports/driver/<verb>-<noun>-port.ts` | `GetProductsPort`                           |
-| Driver port method | Declares an operation, including its inputs and output, that a driver can invoke.                    | In the port                                  | `getProducts`                               |
-| Use case           | Implements a driver port and coordinates domain behavior and driven ports.                           | `hexagon/use-cases/<verb>-<noun>.ts`         | `GetProducts`                               |
-| Driven port        | An outbound port (SPI) defining a capability the application needs, such as reading or storing data. | `hexagon/ports/driven/<role>-port.ts`        | `ProductDirectoryPort`, `BookmarkStorePort` |
-| Driven adapter     | Implements a driven port for a technology and translates between that technology and the port.       | `adapters/<tech>/<tech>-<role>-adapter.ts`   | `DummyJsonProductDirectoryAdapter`          |
-| Test double        | Substitutes a dependency so tests can exercise behavior without the real device.                     | In the use-case test                         | `BookmarkStoreDouble`                       |
-| View               | A driver adapter that turns user interactions into port calls and renders results.                   | `adapters/web/<name>-view.tsx`               | `GetProductsView`, `BookmarksView`          |
-| Composition root   | Constructs and connects adapters and use cases, then starts the application.                         | `src/hosts/web/index.tsx`                    | Web entry point                             |
+| Element            | Description                                                                                          | File                                 | Example                                     |
+| ------------------ | ---------------------------------------------------------------------------------------------------- | ------------------------------------ | ------------------------------------------- |
+| Entity             | Models domain data and enforces business invariants.                                                 | `hexagon/domain/<entity>.ts`         | `Product`, `Bookmark`                       |
+| Driver port        | An inbound port (API) defining how a driver requests application behavior.                           | `hexagon/ports/driver/<name>.ts`     | `GetProductsPort`, `GetBookmarksPort`       |
+| Driver port method | Declares an operation, including its inputs and output, that a driver can invoke.                    | In the port                          | `getProducts`                               |
+| Use case           | Implements a driver port and coordinates domain behavior and driven ports.                           | `hexagon/use-cases/<verb>-<noun>.ts` | `GetProducts`                               |
+| Driven port        | An outbound port (SPI) defining a capability the application needs, such as reading or storing data. | `hexagon/ports/driven/<name>.ts`     | `ProductDirectoryPort`, `BookmarkStorePort` |
+| Driven adapter     | Implements a driven port for a technology and translates between that technology and the port.       | `adapters/<tech>/<name>.ts`          | `DummyJsonProductDirectoryAdapter`          |
+| Test double        | Substitutes a dependency so tests can exercise behavior without the real device.                     | In the use-case test                 | `BookmarkStoreDouble`                       |
+| View               | A driver adapter that turns user interactions into port calls and renders results.                   | `adapters/web/<name>-view.tsx`       | `GetProductsView`, `BookmarksView`          |
+| Composition root   | Constructs and connects adapters and use cases, then starts the application.                         | `src/hosts/web/index.tsx`            | Web entry point                             |
 
 API means application programming interface; SPI means service provider interface. Inbound and outbound describe who initiates the interaction, not the direction data flows.
 
@@ -148,7 +147,7 @@ Name ports for a purpose in the application's language, not a technology such as
 
 [Garrido de Paz's development sequence](https://jmgarridopaz.github.io/content/hexagonalarchitecture-ig/chapter3.html) starts with tests driving the isolated hexagon, then integrates real adapters. Tests are colocated with the code they exercise; for example, [`get-products.test.ts`](https://github.com/adbayb/hexagonal-architecture/blob/main/hexagonal-architecture/src/modules/catalog/hexagon/use-cases/get-products.test.ts) injects a directory double.
 
-Adapter tests control network responses, and view tests use a simulated DOM; they do not prove the live API is available. The [bookmark store contract](https://github.com/adbayb/hexagonal-architecture/blob/main/hexagonal-architecture/src/modules/bookmark/hexagon/ports/driven/bookmark-store-port.contract.ts) is checked against both the adapter and its double. Run the isolated and complete suites using the commands in [Usage](#-usage).
+Adapter tests control network responses, and view tests use a simulated DOM; they do not prove the live API is available. The [bookmark store contract](https://github.com/adbayb/hexagonal-architecture/blob/main/hexagonal-architecture/src/modules/bookmark/hexagon/ports/driven/bookmark-store.contract.ts) is checked against both the adapter and its double. Run the complete suite using the commands in [Usage](#-usage).
 
 ### Class-based and functional implementations
 

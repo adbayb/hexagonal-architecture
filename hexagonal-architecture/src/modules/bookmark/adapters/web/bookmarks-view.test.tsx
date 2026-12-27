@@ -5,7 +5,7 @@ import type { ReactNode } from "react";
 import { afterEach, describe, expect, test, vi } from "vitest";
 import { GetBookmarks, ToggleBookmark } from "../../hexagon";
 import type { GetBookmarksPort, ToggleBookmarkPort } from "../../hexagon";
-import { MemoryBookmarkStoreAdapter } from "../memory/memory-bookmark-store-adapter";
+import { MemoryBookmarkStoreAdapter } from "../memory/memory-bookmark-store";
 import { BookmarkButton } from "./bookmark-button";
 import { BookmarksProvider } from "./bookmarks-provider";
 import { BookmarksView } from "./bookmarks-view";
