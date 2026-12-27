@@ -1,6 +1,6 @@
 import { describe, expect, test } from "vitest";
 import { Product } from "../domain/product";
-import { ProductsUnavailableError } from "../domain/products-unavailable-error";
+import { ProductCatalogUnavailableError } from "../domain/product-catalog-unavailable-error";
 import type { ProductDirectoryPort } from "../ports/driven/product-directory-port";
 import type { GetProductsPort } from "../ports/driver/get-products-port";
 import { GetProducts } from "./get-products";
@@ -60,7 +60,7 @@ describe("get products with a test double", () => {
 	});
 
 	test("should propagate an unavailable catalog", async () => {
-		const failure = new ProductsUnavailableError();
+		const failure = new ProductCatalogUnavailableError();
 
 		const unavailable: GetProductsPort = new GetProducts({
 			async findAll() {

@@ -209,7 +209,7 @@ The domain does not fetch products, know React, or decide how bookmarks are stor
 
 ### Adapters and hosts
 
-`DummyJsonProductDirectoryAdapter` implements `ProductDirectoryPort`. It requests the same products endpoint as the Clean Architecture example, checks the response, and constructs `Product` instances. HTTP failures, timeouts, malformed JSON, and invalid product data reject with the hexagon-owned `ProductsUnavailableError` rather than masquerading as an empty catalog. The original failure is kept as its `cause`, for diagnostics only. The port contracts do not expose HTTP details, and the view chooses the wording shown to users. The API's default page is used; this example does not implement pagination.
+`DummyJsonProductDirectoryAdapter` implements `ProductDirectoryPort`. It requests the same products endpoint as the Clean Architecture example, checks the response, and constructs `Product` instances. HTTP failures, timeouts, malformed JSON, and invalid product data reject with the hexagon-owned `ProductCatalogUnavailableError` rather than masquerading as an empty catalog. The original failure is kept as its `cause`, for diagnostics only. The port contracts do not expose HTTP details, and the view chooses the wording shown to users. The API's default page is used; this example does not implement pagination.
 
 `MemoryBookmarkStoreAdapter` implements `BookmarkStorePort`. One instance is shared by the bookmark use cases for the lifetime of the page, so the catalog buttons and drawer see the same state. It is an in-process demonstration, not durable storage or a cross-tab synchronization mechanism. The view serializes bookmark actions while an operation is pending; the read-then-write toggle is not a transaction for a shared multi-client store.
 
@@ -304,7 +304,7 @@ import type {
 	GetBookmarksPort,
 	ToggleBookmarkPort,
 } from "./hexagonal-architecture/src/modules/bookmark/hexagon";
-import { ProductsUnavailableError } from "./hexagonal-architecture/src/modules/catalog/hexagon";
+import { ProductCatalogUnavailableError } from "./hexagonal-architecture/src/modules/catalog/hexagon";
 import type {
 	GetProductsPort,
 	Product,
@@ -485,7 +485,7 @@ const createDummyJsonProductDirectory = (get: typeof fetch): ProductDirectoryPor
 			try {
 				return await requestProducts();
 			} catch (error: unknown) {
-				throw new ProductsUnavailableError({ cause: error });
+				throw new ProductCatalogUnavailableError({ cause: error });
 			}
 		},
 	};

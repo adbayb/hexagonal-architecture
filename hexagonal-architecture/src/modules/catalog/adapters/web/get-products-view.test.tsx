@@ -3,7 +3,7 @@ import { DesignSystemProvider } from "@adbayb/design-system";
 import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import type { ReactNode } from "react";
 import { afterEach, describe, expect, test, vi } from "vitest";
-import { GetProducts, Product, ProductsUnavailableError } from "../../hexagon";
+import { GetProducts, Product, ProductCatalogUnavailableError } from "../../hexagon";
 import type { GetProductsPort } from "../../hexagon";
 import { GetProductsView } from "./get-products-view";
 
@@ -60,7 +60,7 @@ describe("catalog web driver", () => {
 
 	test.each([
 		[
-			new ProductsUnavailableError({ cause: new Error("HTTP 503") }),
+			new ProductCatalogUnavailableError({ cause: new Error("HTTP 503") }),
 			"The catalog is currently unavailable. Try again later.",
 		],
 		[new Error("internal detail"), "Unable to load products"],

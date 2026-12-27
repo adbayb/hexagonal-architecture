@@ -1,5 +1,5 @@
 import { assert, describe, expect, test, vi } from "vitest";
-import { ProductsUnavailableError } from "../../hexagon";
+import { ProductCatalogUnavailableError } from "../../hexagon";
 import { DummyJsonProductDirectoryAdapter } from "./dummy-json-product-directory-adapter";
 
 describe("dummyJSON product directory", () => {
@@ -68,7 +68,7 @@ describe("dummyJSON product directory", () => {
 				return error;
 			});
 
-		assert(failure instanceof ProductsUnavailableError);
+		assert(failure instanceof ProductCatalogUnavailableError);
 		expect(failure.message).toBe("Products are unavailable");
 		expect(String(failure.cause)).toContain(reason);
 	});

@@ -1,4 +1,4 @@
-import { Product, ProductsUnavailableError } from "../../hexagon";
+import { Product, ProductCatalogUnavailableError } from "../../hexagon";
 import type { ProductDirectoryPort } from "../../hexagon";
 
 const PRODUCTS_URL = "https://dummyjson.com/products/";
@@ -42,7 +42,7 @@ export class DummyJsonProductDirectoryAdapter implements ProductDirectoryPort {
 		try {
 			return await this.requestProducts();
 		} catch (error: unknown) {
-			throw new ProductsUnavailableError({ cause: error });
+			throw new ProductCatalogUnavailableError({ cause: error });
 		}
 	}
 

@@ -12,7 +12,7 @@ import {
 } from "@adbayb/design-system";
 import { useEffect, useState } from "react";
 import type { ReactNode } from "react";
-import { ProductsUnavailableError } from "../../hexagon";
+import { ProductCatalogUnavailableError } from "../../hexagon";
 import type { GetProductsPort } from "../../hexagon";
 
 type GetProductsViewProps = {
@@ -48,7 +48,7 @@ export const GetProductsView = ({ actionSlot, getProducts }: GetProductsViewProp
 					setItems([]);
 
 					setProductError(
-						error instanceof ProductsUnavailableError
+						error instanceof ProductCatalogUnavailableError
 							? "The catalog is currently unavailable. Try again later."
 							: "Unable to load products",
 					);

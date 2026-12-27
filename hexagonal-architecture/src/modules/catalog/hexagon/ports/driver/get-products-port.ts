@@ -1,6 +1,6 @@
 /** Searches products and optionally sorts them by price. */
 export type GetProductsPort = {
-	/** Rejects with `ProductsUnavailableError` when the catalog cannot be read. */
+	/** Rejects with `ProductCatalogUnavailableError` when the catalog cannot be read. */
 	getProducts: (input: GetProductsInput) => Promise<GetProductsOutput>;
 };
 
