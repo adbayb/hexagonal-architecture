@@ -104,7 +104,7 @@ This example combines [modular architecture](https://www.kamilgrzybek.com/blog/p
 
 The hexagon depends on its own ports, not on adapters or devices. Views are driver adapters within their modules, and the host injects implementations. The [architecture test](src/architecture.test.ts) checks import boundaries; the [lint configuration](../oxlint.config.ts) also restricts device globals. These checks do not prove that adapters behave equivalently.
 
-Teams can own different modules, and developers or coding agents can work on separate modules in parallel with fewer files to understand and less risk of overlapping edits. Clear contracts and colocated behavior can support high cohesion and low coupling, provided contributors keep the boundaries intact. Changes to a module's public API or to the host still require coordination and integration testing.
+Teams can own different modules, and developers or coding agents can work on separate modules in parallel with fewer files to understand, lower context consumption for coding agents, and less risk of overlapping edits. Clear contracts and colocated behavior can support high cohesion and low coupling, provided contributors keep the boundaries intact. Changes to a module's public API or to the host still require coordination and integration testing.
 
 The modules in this example ship as one application. Compared with [microservices](https://martinfowler.com/articles/microservices.html) or [micro frontends](https://martinfowler.com/articles/micro-frontends.html), this avoids separate service or frontend deployments and their associated integration and operational overhead. The trade-off is that teams deploy and roll back the application together; modules do not gain independent deployment or runtime isolation.
 
@@ -146,30 +146,219 @@ The [memory bookmark adapter](src/modules/bookmark/adapters/memory/memory-bookma
 
 Hexagonal architecture does not require classes. This implementation uses classes for entities, use cases, and driven adapters to make the named roles, implemented ports, constructor dependencies, and instance-owned state visible. This also follows the class-oriented examples in the companion repositories. React components remain functions.
 
-| Concern      | Classes                               | Functional alternative                  |
-| ------------ | ------------------------------------- | --------------------------------------- |
-| Dependencies | Constructor arguments and fields.     | Factory arguments captured by closures. |
-| State        | Instance fields.                      | Values held in closures.                |
-| Validation   | Entity constructors enforce rules.    | Factories validate before returning.    |
-| Substitution | Inject an instance matching the port. | Inject an object matching the port.     |
+| Concern          | Classes in this repository                                       | Functional alternative                                                                     |
+| ---------------- | ---------------------------------------------------------------- | ------------------------------------------------------------------------------------------ |
+| Port conformance | `class GetProducts implements GetProductsPort`                   | Return an object annotated as `GetProductsPort`.                                           |
+| Dependencies     | Constructor arguments stored in fields                           | Factory arguments captured by closures.                                                    |
+| State            | `MemoryBookmarkStoreAdapter` owns a private array                | A factory keeps an array in its closure.                                                   |
+| Validation       | Entity constructor throws for invalid values                     | A factory validates before returning an object; callers must use it.                       |
+| Substitution     | Inject an instance implementing the port                         | Inject an object implementing the same port.                                               |
+| Trade-off        | Named instances and explicit roles; methods and `this` need care | Less class syntax and no instance `this`; closure state and factory use must remain clear. |
 
-For example, this illustrative factory replaces the [`GetBookmarks`](src/modules/bookmark/hexagon/use-cases/get-bookmarks.ts) class while keeping its ports. The import assumes the snippet is at the repository root:
+The following illustrative alternative is **not code shipped by this repository**. It replaces the classes while keeping the existing ports, use-case behavior, view, and dependency direction.
+
+The import paths assume the snippets live at the repository root:
 
 ```ts
 import type {
+	Bookmark,
 	BookmarkStorePort,
 	GetBookmarksPort,
+	ToggleBookmarkPort,
 } from "./hexagonal-architecture/src/modules/bookmark/hexagon";
+import { ProductCatalogUnavailableError } from "./hexagonal-architecture/src/modules/catalog/hexagon";
+import type {
+	GetProductsPort,
+	Product,
+	ProductDirectoryPort,
+} from "./hexagonal-architecture/src/modules/catalog/hexagon";
+```
 
+Factories can validate and create entities:
+
+```ts
+type ProductProperties = Pick<Product, "id" | "title" | "brand" | "price" | "thumbnail">;
+
+const createProduct = (properties: ProductProperties): Product => {
+	const { id, title, brand, price, thumbnail } = properties;
+
+	if (!id.trim() || !title.trim() || !Number.isFinite(price) || price < 0) {
+		throw new Error("A product requires an id, title, and non-negative price");
+	}
+
+	return {
+		id,
+		title,
+		brand,
+		price,
+		thumbnail,
+		matches: (query) => {
+			const term = query.trim().toLowerCase();
+
+			return (
+				title.toLowerCase().includes(term) || brand?.toLowerCase().includes(term) === true
+			);
+		},
+		summarize: () => ({ id, title, brand, price, thumbnail }),
+	};
+};
+
+const createBookmark = ({ id, title }: Pick<Bookmark, "id" | "title">): Bookmark => {
+	if (!id.trim() || !title.trim()) {
+		throw new Error("A bookmark requires an id and title");
+	}
+
+	return { id, title, summarize: () => ({ id, title }) };
+};
+```
+
+As with the current public class shape, a caller can construct a compatible object without going through validation.
+
+A factory can implement the same driver port while closing over the driven port:
+
+```ts
+const createGetProducts = (productDirectory: ProductDirectoryPort): GetProductsPort => ({
+	async getProducts({ query, sort }) {
+		const matching = (await productDirectory.findAll()).filter((product) =>
+			product.matches(query),
+		);
+		const ordered =
+			sort === "default"
+				? matching
+				: matching.toSorted((left, right) =>
+						sort === "ascending" ? left.price - right.price : right.price - left.price,
+					);
+
+		return ordered.map((product) => product.summarize());
+	},
+});
+```
+
+The bookmark use cases share a driven port and preserve the current read-then-write toggle:
+
+```ts
 const createGetBookmarks = (bookmarkStore: BookmarkStorePort): GetBookmarksPort => ({
 	async getBookmarks() {
 		const bookmarks = await bookmarkStore.findAll();
 		return bookmarks.map((bookmark) => bookmark.summarize());
 	},
 });
+
+const createToggleBookmark = (bookmarkStore: BookmarkStorePort): ToggleBookmarkPort => ({
+	async toggleBookmark(input) {
+		const bookmark = createBookmark(input);
+		const bookmarks = await bookmarkStore.findAll();
+
+		if (bookmarks.some((current) => current.id === bookmark.id)) {
+			await bookmarkStore.remove(bookmark.id);
+			return;
+		}
+
+		await bookmarkStore.create(bookmark);
+	},
+});
 ```
 
-Classes and factories do not enforce architectural boundaries by themselves. TypeScript's structural typing can accept an entity-shaped object without calling its constructor, and `readonly` and `private` do not guarantee runtime immutability or secrecy. Adopting the illustrative factory requires the same isolated and integration tests as the class implementation.
+The bookmark adapter can keep session state in a closure:
+
+```ts
+const createMemoryBookmarkStore = (): BookmarkStorePort => {
+	let bookmarks: readonly Bookmark[] = [];
+
+	return {
+		async create(bookmark) {
+			bookmarks = [...bookmarks.filter((current) => current.id !== bookmark.id), bookmark];
+		},
+		async findAll() {
+			return [...bookmarks];
+		},
+		async remove(id) {
+			bookmarks = bookmarks.filter((bookmark) => bookmark.id !== id);
+		},
+	};
+};
+```
+
+Each call to `createMemoryBookmarkStore()` creates a separate store. A functional host calls it once and passes the resulting port to both bookmark use cases.
+
+The HTTP adapter can also be a factory. This version performs the same shape checks and product construction as the class:
+
+```ts
+const createDummyJsonProductDirectory = (get: typeof fetch): ProductDirectoryPort => {
+	const toProduct = (input: unknown): Product => {
+		if (
+			typeof input !== "object" ||
+			input === null ||
+			!("id" in input) ||
+			!("title" in input) ||
+			!("price" in input) ||
+			!("thumbnail" in input) ||
+			typeof input.id !== "number" ||
+			typeof input.title !== "string" ||
+			typeof input.price !== "number" ||
+			typeof input.thumbnail !== "string" ||
+			("brand" in input && input.brand !== undefined && typeof input.brand !== "string")
+		) {
+			throw new Error("The product service returned an invalid product");
+		}
+
+		return createProduct({
+			id: String(input.id),
+			title: input.title,
+			brand: "brand" in input && typeof input.brand === "string" ? input.brand : undefined,
+			price: input.price,
+			thumbnail: input.thumbnail,
+		});
+	};
+
+	const requestProducts = async (): Promise<readonly Product[]> => {
+		const response = await get("https://dummyjson.com/products/", {
+			signal: AbortSignal.timeout(10_000),
+		});
+
+		if (!response.ok) {
+			throw new Error(`The product service returned HTTP ${response.status}`);
+		}
+
+		const body: unknown = await response.json();
+
+		if (
+			typeof body !== "object" ||
+			body === null ||
+			!("products" in body) ||
+			!Array.isArray(body.products)
+		) {
+			throw new Error("The product service returned an invalid catalog");
+		}
+
+		return body.products.map((item: unknown) => toProduct(item));
+	};
+
+	return {
+		async findAll() {
+			try {
+				return await requestProducts();
+			} catch (error: unknown) {
+				throw new ProductCatalogUnavailableError({ cause: error });
+			}
+		},
+	};
+};
+```
+
+In the functional alternative, the host would create and inject the port implementations, then compose the same views:
+
+```tsx
+const productDirectory = createDummyJsonProductDirectory(globalThis.fetch.bind(globalThis));
+const bookmarkStore = createMemoryBookmarkStore();
+const getProducts = createGetProducts(productDirectory);
+const getBookmarks = createGetBookmarks(bookmarkStore);
+const toggleBookmark = createToggleBookmark(bookmarkStore);
+
+// Pass getProducts to GetProductsView, and getBookmarks and toggleBookmark to BookmarksProvider.
+```
+
+Adopting these factories requires running the isolated, adapter, view, and host tests against the new wiring.
 
 ### Development and test strategy
 
