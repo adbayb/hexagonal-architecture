@@ -98,11 +98,11 @@ Ports and adapters are useful when application behavior needs to run without a U
 
 The trade-offs are additional ports, adapters, mapping, and wiring, which can outweigh their value for simple or stable functionality. Following a call through those boundaries can also take more work. For coding agents, explicit contracts and isolated tests provide a focused place to make and check changes, but generated code still needs review and integration tests; the architecture does not guarantee correctness.
 
-Hexagonal architecture and the [Clean Architecture example](https://github.com/adbayb/clean-architecture) both protect application rules from technology. This project groups each module around a hexagon and its ports; the companion example uses feature and entity slices with separate layers. Its controller and presenter use input and output boundaries, while this example returns data through driver ports for views to format.
+Hexagonal architecture and the [Clean Architecture example](https://github.com/adbayb/clean-architecture) both protect application rules from technology. This project groups each module around a hexagon and its ports; Clean Architecture uses feature and entity slices with separate layers. Its controller and presenter use input and output boundaries, while this example returns data through driver ports for views to format.
 
-Hexagonal architecture focuses on the inside/outside boundary and leaves the hexagon's internal structure open. This smaller set of prescribed concepts can make an implementation more straightforward to set up and learn, helping contributors onboard and make changes sooner. This implementation has fewer layers and indirections than the companion example, so there are fewer components to trace and wire. The difference depends on design choices: either approach can use more or fewer abstractions.
+Hexagonal architecture focuses on the inside/outside boundary and leaves the hexagon's internal structure open. This smaller set of prescribed concepts can make an implementation more straightforward to set up and learn, helping contributors onboard and make changes sooner. This implementation has fewer layers and indirections than the Clean Architecture example, so there are fewer components to trace and wire. The difference depends on design choices: either approach can use more or fewer abstractions.
 
-### Modular hexagonal architecture
+### Combining modules and hexagonal architecture
 
 This example combines [modular architecture](https://www.kamilgrzybek.com/blog/posts/modular-monolith-primer) with ports and adapters: each module groups one business capability, including its hexagon, adapters, and tests. Modules do not import each other; the [web host](https://github.com/adbayb/hexagonal-architecture/blob/main/hexagonal-architecture/src/hosts/web/index.tsx) composes them through their public `index.ts` files. Garrido de Paz's guide calls this composition startup. Modules are an organization choice, not a requirement of ports and adapters.
 
@@ -152,7 +152,7 @@ Adapter tests control network responses, and view tests use a simulated DOM; the
 
 ### Class-based and functional implementations
 
-Hexagonal architecture does not require classes. This implementation uses classes for entities, use cases, and driven adapters to make the named roles, implemented ports, constructor dependencies, and instance-owned state visible. This also follows the class-oriented examples in the companion repositories. React components remain functions.
+Hexagonal architecture does not require classes. This implementation uses classes for entities, use cases, and driven adapters to make the named roles, implemented ports, constructor dependencies, and instance-owned state visible. This also follows the class-oriented Clean Architecture examples. React components remain functions.
 
 | Concern          | Classes in this repository                                       | Functional alternative                                                                     |
 | ---------------- | ---------------------------------------------------------------- | ------------------------------------------------------------------------------------------ |
@@ -182,7 +182,7 @@ import type {
 } from "./hexagonal-architecture/src/modules/catalog/hexagon";
 ```
 
-#### Functional entity
+#### Functional entities
 
 Factories can validate and create entities:
 
@@ -224,7 +224,7 @@ const createBookmark = ({ id, title }: Pick<Bookmark, "id" | "title">): Bookmark
 
 As with the current public class shape, a caller can construct a compatible object without going through validation.
 
-#### Functional use case
+#### Functional use cases
 
 A factory can implement the same driver port while closing over the driven port:
 
@@ -271,7 +271,7 @@ const createToggleBookmark = (bookmarkStore: BookmarkStorePort): ToggleBookmarkP
 });
 ```
 
-#### Functional driven adapter and composition
+#### Functional driven adapters and composition
 
 The bookmark adapter can keep session state in a closure:
 
@@ -383,7 +383,7 @@ Adopting these factories requires running the isolated, adapter, view, and host 
 - [BlueZone](https://github.com/jmgarridopaz/bluezone): the guide's Java example.
 - [BuckPal article](https://reflectoring.io/spring-hexagonal/) and [source](https://github.com/thombergs/buckpal): an example separating domain objects, use cases, ports, and adapters.
 - [devonfw's hexagonal architecture guide](https://devonfw.github.io/docs/java/current/architecture/hexagonal_architecture.html): a core split into domain, ports, and use cases.
-- [Clean Architecture](https://github.com/adbayb/clean-architecture): the companion website and a different approach to separating application rules from technology.
+- [Clean Architecture](https://github.com/adbayb/clean-architecture): a website showing a different approach to separating application rules from technology.
 - [Stack single-project template](https://github.com/adbayb/stack/tree/main/stack/templates/single-project): the workspace bootstrap and tooling.
 
 <br>
