@@ -1,6 +1,6 @@
 import { assert, describe, expect, test, vi } from "vitest";
 import { ProductCatalogUnavailableError } from "../../hexagon";
-import { DummyJsonProductDirectoryAdapter } from "./dummy-json-product-directory-adapter";
+import { DummyJsonProductDirectoryAdapter } from "./dummy-json-product-directory";
 
 describe("dummyJSON product directory", () => {
 	test("should map the external product response to domain entities", async () => {

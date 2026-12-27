@@ -30,7 +30,7 @@ export default defineConfig({
 			},
 		},
 		{
-			files: ["**/memory/*-adapter.ts", "**/*.test.ts", "**/*.test.tsx"],
+			files: ["**/adapters/memory/*.ts", "**/*.test.ts", "**/*.test.tsx"],
 			rules: {
 				"typescript/require-await": "off",
 			},

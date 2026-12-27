@@ -1,5 +1,5 @@
-import type { ProductDirectoryPort } from "../ports/driven/product-directory-port";
-import type { GetProductsPort } from "../ports/driver/get-products-port";
+import type { ProductDirectoryPort } from "../ports/driven/product-directory";
+import type { GetProductsPort } from "../ports/driver/get-products";
 
 /** Filters and sorts the catalog without knowing its source. */
 export class GetProducts implements GetProductsPort {

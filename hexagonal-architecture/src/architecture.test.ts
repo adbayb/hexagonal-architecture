@@ -184,15 +184,9 @@ describe("architecture boundaries", () => {
 	});
 
 	test.each([
-		["modules/catalog/hexagon/domain/product.ts", "../ports/driven/product-directory-port"],
-		[
-			"modules/catalog/hexagon/ports/driver/get-products-port.ts",
-			"../../use-cases/get-products",
-		],
-		[
-			"modules/catalog/hexagon/ports/driver/get-products-port.ts",
-			"../driven/product-directory-port",
-		],
+		["modules/catalog/hexagon/domain/product.ts", "../ports/driven/product-directory"],
+		["modules/catalog/hexagon/ports/driver/get-products.ts", "../../use-cases/get-products"],
+		["modules/catalog/hexagon/ports/driver/get-products.ts", "../driven/product-directory"],
 		[
 			"modules/catalog/hexagon/use-cases/get-products.ts",
 			"../../adapters/web/get-products-view",
@@ -201,7 +195,7 @@ describe("architecture boundaries", () => {
 		["modules/catalog/hexagon/use-cases/get-products.ts", "react"],
 		[
 			"modules/catalog/adapters/web/get-products-view.tsx",
-			"../dummy-json/dummy-json-product-directory-adapter",
+			"../dummy-json/dummy-json-product-directory",
 		],
 		[
 			"modules/catalog/adapters/web/get-products-view.tsx",
@@ -240,8 +234,8 @@ describe("architecture boundaries", () => {
 	});
 
 	test.each([
-		["modules/catalog/hexagon/use-cases/get-products.ts", "../ports/driver/get-products-port"],
-		["modules/catalog/adapters/dummy-json/dummy-json-product-directory-adapter.ts", "./schema"],
+		["modules/catalog/hexagon/use-cases/get-products.ts", "../ports/driver/get-products"],
+		["modules/catalog/adapters/dummy-json/dummy-json-product-directory.ts", "./schema"],
 		["modules/catalog/adapters/web/get-products-view.tsx", "../../hexagon"],
 		["modules/catalog/adapters/web/get-products-view.tsx", "../../hexagon/index.ts"],
 		["modules/catalog/adapters/web/get-products-view.tsx", "../../hexagon/index.js"],

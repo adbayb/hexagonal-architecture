@@ -1,8 +1,8 @@
 import { describe, expect, test } from "vitest";
 import { Product } from "../domain/product";
 import { ProductCatalogUnavailableError } from "../domain/product-catalog-unavailable-error";
-import type { ProductDirectoryPort } from "../ports/driven/product-directory-port";
-import type { GetProductsPort } from "../ports/driver/get-products-port";
+import type { ProductDirectoryPort } from "../ports/driven/product-directory";
+import type { GetProductsPort } from "../ports/driver/get-products";
 import { GetProducts } from "./get-products";
 
 const products = [
