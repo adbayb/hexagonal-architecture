@@ -98,6 +98,18 @@ flowchart LR
 
 At runtime a use case calls an injected driven port, which forwards to an adapter. Isolated tests call the driver ports with test doubles instead of devices.
 
+### When to use hexagonal architecture
+
+Ports and adapters are useful when application behavior needs to run without a UI or live service, or when a team expects to replace a technology. Tests can drive the hexagon with doubles, and a new adapter can translate another technology to the same port. Integration and contract tests remain necessary: a compatible type alone does not establish equivalent behavior.
+
+The trade-offs are additional ports, adapters, mapping, and wiring, which can outweigh their value for simple or stable functionality. Following a call through those boundaries can also take more work. For coding agents, explicit contracts and isolated tests provide a focused place to make and check changes, but generated code still needs review and integration tests; the architecture does not guarantee correctness.
+
+### Relationship to Clean Architecture
+
+Both approaches protect application rules from technology. This project groups each module around a hexagon and its ports; the [Clean Architecture example](https://github.com/adbayb/clean-architecture) uses feature and entity slices with separate layers. Its controller and presenter use input and output boundaries, while this example returns data through driver ports for views to format.
+
+Hexagonal architecture focuses on the inside/outside boundary and leaves the hexagon's internal structure open. This smaller set of prescribed concepts can make an implementation more straightforward to set up and learn, helping contributors onboard and make changes sooner. This implementation has fewer layers and indirections than the companion example, so there are fewer components to trace and wire. The difference depends on design choices: either approach can use more or fewer abstractions.
+
 ### Modular hexagonal architecture
 
 This example combines [modular architecture](https://www.kamilgrzybek.com/blog/posts/modular-monolith-primer) with ports and adapters: each module groups one business capability, including its hexagon, adapters, and tests. Modules do not import each other; the [web host](src/hosts/web/index.tsx) composes them through their public `index.ts` files. Modules are an organization choice, not a requirement of ports and adapters.
@@ -107,6 +119,18 @@ The hexagon depends on its own ports, not on adapters or devices. Views are driv
 Teams can own different modules, and developers or coding agents can work on separate modules in parallel with fewer files to understand, lower context consumption for coding agents, and less risk of overlapping edits. Clear contracts and colocated behavior can support high cohesion and low coupling, provided contributors keep the boundaries intact. Changes to a module's public API or to the host still require coordination and integration testing.
 
 The modules in this example ship as one application. Compared with [microservices](https://martinfowler.com/articles/microservices.html) or [micro frontends](https://martinfowler.com/articles/micro-frontends.html), this avoids separate service or frontend deployments and their associated integration and operational overhead. The trade-off is that teams deploy and roll back the application together; modules do not gain independent deployment or runtime isolation.
+
+### Domain, use cases, and ports
+
+The hexagon separates domain entities from use cases, an internal organization choice rather than a requirement of the pattern. Driver ports describe capabilities such as [`GetProductsPort`](src/modules/catalog/hexagon/ports/driver/get-products-port.ts); driven ports describe needs such as [`ProductDirectoryPort`](src/modules/catalog/hexagon/ports/driven/product-directory-port.ts) and [`BookmarkStorePort`](src/modules/bookmark/hexagon/ports/driven/bookmark-store-port.ts).
+
+[`Product`](src/modules/catalog/hexagon/domain/product.ts) and [`Bookmark`](src/modules/bookmark/hexagon/domain/bookmark.ts) validate their data; use cases coordinate them through the ports. Prices use JavaScript numbers rather than exact monetary arithmetic, so financial calculations would need an explicit precision and rounding policy.
+
+### Adapters and hosts
+
+The [DummyJSON adapter](src/modules/catalog/adapters/dummy-json/dummy-json-product-directory-adapter.ts) uses the endpoint's default page, not the entire remote catalog. Each search or sort requests products again, with a ten-second timeout. Failed requests or invalid responses produce `ProductCatalogUnavailableError` with the original error as its cause; they do not appear as an empty catalog.
+
+The [memory bookmark adapter](src/modules/bookmark/adapters/memory/memory-bookmark-store-adapter.ts) is shared by both bookmark use cases but is neither durable nor synchronized across tabs. Its read-then-write toggle is not atomic for multiple clients. The [web host](src/hosts/web/index.tsx) wires the adapters, use cases, and views.
 
 ### Naming conventions
 
@@ -130,17 +154,11 @@ The driver port, its method, and its use case share the same intent: `GetProduct
 
 Name ports for a purpose in the application's language, not a technology such as `HttpPort` or a bare entity such as `ProductPort`. Avoid vague suffixes such as `Service`, `Manager`, and `Impl`, and do not imply capabilities beyond the contract.
 
-### Domain, use cases, and ports
+### Development and test strategy
 
-The hexagon separates domain entities from use cases, an internal organization choice rather than a requirement of the pattern. Driver ports describe capabilities such as [`GetProductsPort`](src/modules/catalog/hexagon/ports/driver/get-products-port.ts); driven ports describe needs such as [`ProductDirectoryPort`](src/modules/catalog/hexagon/ports/driven/product-directory-port.ts) and [`BookmarkStorePort`](src/modules/bookmark/hexagon/ports/driven/bookmark-store-port.ts).
+[Garrido de Paz's development sequence](https://jmgarridopaz.github.io/content/hexagonalarchitecture-ig/chapter3.html) starts with tests driving the isolated hexagon, then integrates real adapters. Tests are colocated with the code they exercise; for example, [`get-products.test.ts`](src/modules/catalog/hexagon/use-cases/get-products.test.ts) injects a directory double.
 
-[`Product`](src/modules/catalog/hexagon/domain/product.ts) and [`Bookmark`](src/modules/bookmark/hexagon/domain/bookmark.ts) validate their data; use cases coordinate them through the ports. Prices use JavaScript numbers rather than exact monetary arithmetic, so financial calculations would need an explicit precision and rounding policy.
-
-### Adapters and hosts
-
-The [DummyJSON adapter](src/modules/catalog/adapters/dummy-json/dummy-json-product-directory-adapter.ts) uses the endpoint's default page, not the entire remote catalog. Each search or sort requests products again, with a ten-second timeout. Failed requests or invalid responses produce `ProductCatalogUnavailableError` with the original error as its cause; they do not appear as an empty catalog.
-
-The [memory bookmark adapter](src/modules/bookmark/adapters/memory/memory-bookmark-store-adapter.ts) is shared by both bookmark use cases but is neither durable nor synchronized across tabs. Its read-then-write toggle is not atomic for multiple clients. The [web host](src/hosts/web/index.tsx) wires the adapters, use cases, and views.
+Adapter tests control network responses, and view tests use a simulated DOM; they do not prove the live API is available. The [bookmark store contract](src/modules/bookmark/hexagon/ports/driven/bookmark-store-port.contract.ts) is checked against both the adapter and its double. Run the isolated and complete suites using the commands in [Usage](#-usage).
 
 ### Class-based and functional implementations
 
@@ -365,24 +383,6 @@ const toggleBookmark = createToggleBookmark(bookmarkStore);
 ```
 
 Adopting these factories requires running the isolated, adapter, view, and host tests against the new wiring.
-
-### Development and test strategy
-
-[Garrido de Paz's development sequence](https://jmgarridopaz.github.io/content/hexagonalarchitecture-ig/chapter3.html) starts with tests driving the isolated hexagon, then integrates real adapters. Tests are colocated with the code they exercise; for example, [`get-products.test.ts`](src/modules/catalog/hexagon/use-cases/get-products.test.ts) injects a directory double.
-
-Adapter tests control network responses, and view tests use a simulated DOM; they do not prove the live API is available. The [bookmark store contract](src/modules/bookmark/hexagon/ports/driven/bookmark-store-port.contract.ts) is checked against both the adapter and its double. Run the isolated and complete suites using the commands in [Usage](#-usage).
-
-### Relationship to Clean Architecture
-
-Both approaches protect application rules from technology. This project groups each module around a hexagon and its ports; the [Clean Architecture example](https://github.com/adbayb/clean-architecture) uses feature and entity slices with separate layers. Its controller and presenter use input and output boundaries, while this example returns data through driver ports for views to format.
-
-Hexagonal architecture focuses on the inside/outside boundary and leaves the hexagon's internal structure open. This smaller set of prescribed concepts can make an implementation more straightforward to set up and learn, helping contributors onboard and make changes sooner. This implementation has fewer layers and indirections than the companion example, so there are fewer components to trace and wire. The difference depends on design choices: either approach can use more or fewer abstractions.
-
-#### When to use hexagonal architecture
-
-Ports and adapters are useful when application behavior needs to run without a UI or live service, or when a team expects to replace a technology. Tests can drive the hexagon with doubles, and a new adapter can translate another technology to the same port. Integration and contract tests remain necessary: a compatible type alone does not establish equivalent behavior.
-
-The trade-offs are additional ports, adapters, mapping, and wiring, which can outweigh their value for simple or stable functionality. Following a call through those boundaries can also take more work. For coding agents, explicit contracts and isolated tests provide a focused place to make and check changes, but generated code still needs review and integration tests; the architecture does not guarantee correctness.
 
 <br>
 
