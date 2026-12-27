@@ -174,6 +174,8 @@ import type {
 } from "./hexagonal-architecture/src/modules/catalog/hexagon";
 ```
 
+#### Functional entity
+
 Factories can validate and create entities:
 
 ```ts
@@ -213,6 +215,8 @@ const createBookmark = ({ id, title }: Pick<Bookmark, "id" | "title">): Bookmark
 ```
 
 As with the current public class shape, a caller can construct a compatible object without going through validation.
+
+#### Functional use case
 
 A factory can implement the same driver port while closing over the driven port:
 
@@ -258,6 +262,8 @@ const createToggleBookmark = (bookmarkStore: BookmarkStorePort): ToggleBookmarkP
 	},
 });
 ```
+
+#### Functional driven adapter and composition
 
 The bookmark adapter can keep session state in a closure:
 
