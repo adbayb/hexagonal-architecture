@@ -50,7 +50,7 @@ Use the Node.js and pnpm versions in the root `package.json`.
 
 The workspace uses the [Stack single-project template](https://github.com/adbayb/stack/tree/main/stack/templates/single-project), React, the [design system](https://github.com/adbayb/design-system), Vite, Vitest, pnpm and Turborepo.
 
-The application structure and naming follow [Ma future commune](https://github.com/adbayb/ma-future-commune): a `hexagon/` and provider-oriented `adapters/`, here repeated in each module. The `catalog` and `bookmark` modules have the same names as in [Clean Architecture](https://github.com/adbayb/clean-architecture), so the two projects can be compared module by module. Composition lives in `hosts/`, the name used by [Clean Architecture](https://github.com/adbayb/clean-architecture) for the same role; Garrido de Paz's guide calls it startup. Views are driver adapters, so they live in `adapters/`, not in the host. The catalog and bookmarks demonstrate the same user-facing behavior as [Clean Architecture](https://github.com/adbayb/clean-architecture), using a different architecture for comparison.
+Each module contains a `hexagon/` and provider-oriented `adapters/`. The `catalog` and `bookmark` modules have the same names as in [Clean Architecture](https://github.com/adbayb/clean-architecture), so the two projects can be compared module by module. Composition lives in `hosts/`, the name used by [Clean Architecture](https://github.com/adbayb/clean-architecture) for the same role; Garrido de Paz's guide calls it startup. Views are driver adapters, so they live in `adapters/`, not in the host. The catalog and bookmarks demonstrate the same user-facing behavior as [Clean Architecture](https://github.com/adbayb/clean-architecture), using a different architecture for comparison.
 
 <br>
 
@@ -66,39 +66,39 @@ The React view and the isolated tests are different drivers of the same applicat
 
 ```mermaid
 flowchart LR
-    user["User"] --> products["GetProductsView<br/>driver adapter"]
-    user --> bookmarks["BookmarksView, BookmarkButton<br/>driver adapters"]
+    user["User"] -->|interacts with| products["GetProductsView<br/>driver adapter"]
+    user -->|interacts with| bookmarks["BookmarksView, BookmarkButton<br/>driver adapters"]
     subgraph catalog["modules/catalog/"]
-        products --> catalogDriver
+        products -->|calls| catalogDriver
         subgraph catalogHexagon["hexagon/"]
             catalogDriver["ports/driver/<br/>GetProductsPort"]
             catalogCases["use-cases/<br/>GetProducts"]
             catalogDomain["domain/<br/>Product"]
             catalogDriven["ports/driven/<br/>ProductDirectoryPort"]
             catalogDriver -. implemented by .-> catalogCases
-            catalogCases --> catalogDomain
-            catalogCases --> catalogDriven
+            catalogCases -->|uses| catalogDomain
+            catalogCases -->|depends on| catalogDriven
         end
         api["DummyJSON adapter"] -. implements .-> catalogDriven
     end
     subgraph bookmark["modules/bookmark/"]
-        bookmarks --> bookmarkDriver
+        bookmarks -->|calls| bookmarkDriver
         subgraph bookmarkHexagon["hexagon/"]
             bookmarkDriver["ports/driver/<br/>GetBookmarksPort<br/>ToggleBookmarkPort"]
             bookmarkCases["use-cases/<br/>GetBookmarks<br/>ToggleBookmark"]
             bookmarkDomain["domain/<br/>Bookmark"]
             bookmarkDriven["ports/driven/<br/>BookmarkStorePort"]
             bookmarkDriver -. implemented by .-> bookmarkCases
-            bookmarkCases --> bookmarkDomain
-            bookmarkCases --> bookmarkDriven
+            bookmarkCases -->|uses| bookmarkDomain
+            bookmarkCases -->|depends on| bookmarkDriven
         end
         memory["In-memory bookmark adapter"] -. implements .-> bookmarkDriven
     end
-    host["hosts/web/index.tsx<br/>composition"] --> catalog
-    host --> bookmark
+    host["hosts/web/index.tsx<br/>composition"] -->|composes| catalog
+    host -->|composes| bookmark
 ```
 
-Solid arrows show source dependencies or driver calls; dotted arrows show implementations. At runtime a use case calls an injected driven port, which forwards to an adapter. The use case never imports the adapter or calls the network itself. Isolated tests, not drawn here, call the same driver ports with test doubles instead of devices.
+At runtime a use case calls an injected driven port, which forwards to an adapter. The use case never imports the adapter or calls the network itself. Isolated tests, not drawn here, call the same driver ports with test doubles instead of devices.
 
 ```text
 hexagonal-architecture/src/
@@ -558,7 +558,6 @@ This hexagonal implementation is lighter than the companion Clean Architecture p
 - [BlueZone](https://github.com/jmgarridopaz/bluezone): the guide's Java example.
 - [BuckPal article](https://reflectoring.io/spring-hexagonal/) and [source](https://github.com/thombergs/buckpal): an example separating domain objects, use cases, ports, and adapters.
 - [devonfw's hexagonal architecture guide](https://devonfw.github.io/docs/java/current/architecture/hexagonal_architecture.html): a core split into domain, ports, and use cases.
-- [Ma future commune](https://github.com/adbayb/ma-future-commune): inspiration for this repository's naming, hexagon entry point, and provider-oriented adapters.
 - [Clean Architecture](https://github.com/adbayb/clean-architecture): the companion website and a different approach to separating application rules from technology.
 - [Stack single-project template](https://github.com/adbayb/stack/tree/main/stack/templates/single-project): the workspace bootstrap and tooling.
 
