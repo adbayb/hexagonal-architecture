@@ -96,66 +96,13 @@ flowchart LR
     host -->|composes| bookmark
 ```
 
-At runtime a use case calls an injected driven port, which forwards to an adapter. Isolated tests, not drawn here, call the driver ports with test doubles instead of devices.
-
-```text
-hexagonal-architecture/src/
-  modules/
-    catalog/
-      index.ts            module API, used by hosts
-      hexagon/
-        domain/           Product entity, domain error
-        ports/driver/     GetProductsPort
-        ports/driven/     ProductDirectoryPort
-        use-cases/        GetProducts
-        index.ts          hexagon entry point, used by the module's adapters
-      adapters/
-        dummy-json/       product directory adapter
-        web/              GetProductsView, a browser driver adapter
-    bookmark/
-      index.ts            module API, used by hosts
-      hexagon/            Bookmark, its ports, GetBookmarks, ToggleBookmark
-      adapters/
-        memory/           session bookmark store adapter
-        web/              BookmarksView, BookmarkButton, and their shared state
-  hosts/
-    web/index.tsx         creates adapters and use cases, composes the modules, starts React
-  architecture.test.ts    checks source dependencies
-```
-
-Tests live beside the use cases, adapters, and views they exercise; the bookmark store contract lives beside its port.
+At runtime a use case calls an injected driven port, which forwards to an adapter. Isolated tests call the driver ports with test doubles instead of devices.
 
 ### Module boundaries and dependencies
 
-A module groups one business capability: its hexagon, adapters, and tests. Modules are an organization choice, not a requirement of ports and adapters.
+A module groups one business capability: its hexagon, adapters, and tests. Modules do not import each other; the [web host](src/hosts/web/index.tsx) composes them through their public `index.ts` files. Modules are an organization choice, not a requirement of ports and adapters.
 
-| Rule                                       | Reason                                                                         |
-| ------------------------------------------ | ------------------------------------------------------------------------------ |
-| A module never imports another module.     | A change inside one module cannot break another, and each can be tested alone. |
-| Hosts import a module only by `index.ts`.  | The module can reorganize its hexagon and adapters without changing hosts.     |
-| The host composes modules.                 | The connection between capabilities stays visible in one place.                |
-| Nothing is shared until duplication hurts. | A shared folder couples modules; this example has nothing that needs one.      |
-
-The two modules meet only on the page. `GetProductsView` leaves room for an action in each product card through its `actionSlot` prop, and the host fills it with `BookmarkButton`. The catalog does not know that bookmarks exist, and the bookmark module receives only a product's ID and title.
-
-If a use case ever needs data from another module, declare a driven port in the module that needs it, then implement that port in the host by calling the other module's driver port. This small bridge is the one adapter that belongs in a host, because only the host may know both modules. If the bridge is a class, export the port type from the module's `index.ts` so that it can implement it. The dependency stays explicit, and both hexagons stay isolated.
-
-These boundaries let a team or coding agent work on one module and its tests, coordinating when its `index.ts` or a host changes. A small application does not need modules for that reason alone.
-
-| Component      | Source dependencies                    | Runtime responsibility                               |
-| -------------- | -------------------------------------- | ---------------------------------------------------- |
-| Domain         | Other domain files only                | Validate and represent products and bookmarks.       |
-| Driver port    | Types owned by the hexagon             | Declare an operation a driver can call.              |
-| Use case       | Domain and hexagon-owned ports         | Implement a driver port and call driven ports.       |
-| Driven port    | Domain types where needed              | Declare a capability the application requires.       |
-| Driven adapter | Its hexagon entry point and technology | Implement a driven port and translate external data. |
-| Driver adapter | Its hexagon entry point and technology | Translate user actions into driver-port calls.       |
-| Module API     | Its hexagon entry point and adapters   | Export what hosts need to compose the module.        |
-| Web host       | Module APIs                            | Compose implementations and start the driver.        |
-
-Dependency direction is a source-code property. The runtime direction of a call can go outward: `GetProducts` calls `ProductDirectoryPort.findAll()`, which executes the injected adapter. The use case still imports the port, not the adapter. TypeScript's `implements` checks the shape of the class; it does not select or instantiate an implementation.
-
-The [architecture test](https://github.com/adbayb/hexagonal-architecture/blob/main/hexagonal-architecture/src/architecture.test.ts) inspects production `.ts` and `.tsx` imports and re-exports, including literal dynamic imports and `require` calls. It enforces module isolation, adapter entry points, domain boundaries, and port direction: ports cannot depend on use cases or the opposite side, and the hexagon cannot import adapters or devices. It checks paths, not the behavior behind an interface: it does not prove that a port implementation is correct. Device globals such as `fetch` or `document` are covered separately by a lint rule in [`oxlint.config.ts`](https://github.com/adbayb/hexagonal-architecture/blob/main/oxlint.config.ts), which lists the globals the hexagon must not use. The web host composes both sides, but reaches them only through the module APIs. Test and contract files are excluded from the dependency scan, and production files must not import them. No production file may use `import.meta.glob`, whose imports cannot be checked. The hexagon must not use `import.meta` at all, because the bundler provides it, or contain `.tsx` files, because JSX depends on React without a written import.
+The hexagon depends on its own ports, not on adapters or devices. Views are driver adapters within their modules, and the host injects implementations. The [architecture test](src/architecture.test.ts) checks import boundaries; the [lint configuration](../oxlint.config.ts) also restricts device globals. These checks do not prove that adapters behave equivalently.
 
 ### Naming conventions
 
@@ -179,84 +126,15 @@ Name ports for a purpose in the application's language, not a technology such as
 
 ### Domain, use cases, and ports
 
-The hexagon separates domain entities from use cases, following the layouts illustrated by [Hombergs' BuckPal](https://reflectoring.io/spring-hexagonal/) and [devonfw](https://devonfw.github.io/docs/java/current/architecture/hexagonal_architecture.html). This split is an internal organization choice, not a requirement of the hexagonal pattern.
+The hexagon separates domain entities from use cases, an internal organization choice rather than a requirement of the pattern. Driver ports describe capabilities such as [`GetProductsPort`](src/modules/catalog/hexagon/ports/driver/get-products-port.ts); driven ports describe needs such as [`ProductDirectoryPort`](src/modules/catalog/hexagon/ports/driven/product-directory-port.ts) and [`BookmarkStorePort`](src/modules/bookmark/hexagon/ports/driven/bookmark-store-port.ts).
 
-| Part                  | Responsibility                                                                   | Why it belongs there                                                 |
-| --------------------- | -------------------------------------------------------------------------------- | -------------------------------------------------------------------- |
-| `Product`, `Bookmark` | Hold domain data and validate their invariants. `Product` matches a search term. | Rules stay independent of React, JSON and storage.                   |
-| `GetProducts`         | Obtains products, filters them, and preserves or sorts their order.              | Search and sort are application behavior, usable by every driver.    |
-| `GetBookmarks`        | Returns bookmark summaries.                                                      | Drivers receive plain data, not storage objects.                     |
-| `ToggleBookmark`      | Checks whether a product is bookmarked, then creates or removes it.              | The toggle decision stays in the application, not the view or store. |
-
-Domain files export entity and error classes. Port files export only their port type and keep input and output types private; use cases and drivers derive those types from the ports. Each `hexagon/index.ts` exposes what the module's adapters and API use, including `Bookmark` as a type only. Each module's `index.ts` exposes what a host composes.
-
-Driver ports describe the application's capabilities in its own language. They are distinct from React event handlers and HTTP endpoints. This project gives each operation a small port:
-
-| Port                                                                                                                                                                        | Operation                       | Implementation   | Result                                         |
-| --------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------- | ---------------- | ---------------------------------------------- |
-| [`GetProductsPort`](https://github.com/adbayb/hexagonal-architecture/blob/main/hexagonal-architecture/src/modules/catalog/hexagon/ports/driver/get-products-port.ts)        | `getProducts({ query, sort })`  | `GetProducts`    | Plain product summaries in the selected order. |
-| [`GetBookmarksPort`](https://github.com/adbayb/hexagonal-architecture/blob/main/hexagonal-architecture/src/modules/bookmark/hexagon/ports/driver/get-bookmarks-port.ts)     | `getBookmarks()`                | `GetBookmarks`   | Plain bookmark summaries.                      |
-| [`ToggleBookmarkPort`](https://github.com/adbayb/hexagonal-architecture/blob/main/hexagonal-architecture/src/modules/bookmark/hexagon/ports/driver/toggle-bookmark-port.ts) | `toggleBookmark({ id, title })` | `ToggleBookmark` | Completion or a rejected promise.              |
-
-`GetProducts` delegates query matching to `Product` and sorts a new array when a price order is requested. `ToggleBookmark` constructs a validated bookmark before reading or changing the store.
-
-Driven ports define what the application needs rather than adopting the API of an external device:
-
-| Port                                                                                                                                                                           | Operations                                    | Real adapter                       | Test replacement                             |
-| ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | --------------------------------------------- | ---------------------------------- | -------------------------------------------- |
-| [`ProductDirectoryPort`](https://github.com/adbayb/hexagonal-architecture/blob/main/hexagonal-architecture/src/modules/catalog/hexagon/ports/driven/product-directory-port.ts) | `findAll()` returns domain products           | `DummyJsonProductDirectoryAdapter` | In-memory object in the get-products tests.  |
-| [`BookmarkStorePort`](https://github.com/adbayb/hexagonal-architecture/blob/main/hexagonal-architecture/src/modules/bookmark/hexagon/ports/driven/bookmark-store-port.ts)      | `findAll()`, `create(bookmark)`, `remove(id)` | `MemoryBookmarkStoreAdapter`       | `BookmarkStoreDouble` in the bookmark tests. |
-
-`findAll` means all products made available by the configured directory. The DummyJSON implementation uses the endpoint's default page, so it does not promise the whole remote catalog. Creating a bookmark whose ID already exists replaces it; the [shared contract tests](https://github.com/adbayb/hexagonal-architecture/blob/main/hexagonal-architecture/src/modules/bookmark/hexagon/ports/driven/bookmark-store-port.contract.ts) check this for both the adapter and the double. The memory bookmark adapter is the actual session storage used by the website, not a persistent database.
-
-[`Product`](https://github.com/adbayb/hexagonal-architecture/blob/main/hexagonal-architecture/src/modules/catalog/hexagon/domain/product.ts) requires a nonblank ID and title and a finite, non-negative price. It matches a search query against its title or optional brand, ignoring case and surrounding whitespace. [`Bookmark`](https://github.com/adbayb/hexagonal-architecture/blob/main/hexagonal-architecture/src/modules/bookmark/hexagon/domain/bookmark.ts) requires a nonblank ID and title. Their `summarize()` methods return the data needed by drivers.
-
-The constructors validate when called; TypeScript's `readonly` fields provide compile-time protection, not runtime freezing. These examples use JavaScript numbers for dollar prices and do not implement exact monetary arithmetic. A system that performs financial calculations would need an explicit precision and rounding policy.
+[`Product`](src/modules/catalog/hexagon/domain/product.ts) and [`Bookmark`](src/modules/bookmark/hexagon/domain/bookmark.ts) validate their data; use cases coordinate them through the ports. Prices use JavaScript numbers rather than exact monetary arithmetic, so financial calculations would need an explicit precision and rounding policy.
 
 ### Adapters and hosts
 
-`DummyJsonProductDirectoryAdapter` implements `ProductDirectoryPort`. It requests the same products endpoint as the Clean Architecture example, checks the response, and constructs `Product` instances. HTTP failures, timeouts, malformed JSON, and invalid product data reject with the hexagon-owned `ProductCatalogUnavailableError` rather than masquerading as an empty catalog. The original failure is kept as its `cause`, for diagnostics only. The port contracts do not expose HTTP details, and the view chooses the wording shown to users.
+The [DummyJSON adapter](src/modules/catalog/adapters/dummy-json/dummy-json-product-directory-adapter.ts) uses the endpoint's default page, not the entire remote catalog. Each search or sort requests products again, with a ten-second timeout. Failed requests or invalid responses produce `ProductCatalogUnavailableError` with the original error as its cause; they do not appear as an empty catalog.
 
-`MemoryBookmarkStoreAdapter` implements `BookmarkStorePort`. One instance is shared by the bookmark use cases for the lifetime of the page, so the catalog buttons and drawer see the same state. It is an in-process demonstration, not durable storage or a cross-tab synchronization mechanism. The view serializes bookmark actions while an operation is pending; the read-then-write toggle is not a transaction for a shared multi-client store.
-
-The views in each module's `adapters/web/` translate user actions into port calls, format prices and titles, and own presentation state. Supporting components do not need a separate port.
-
-```mermaid
-sequenceDiagram
-    actor User
-    participant View as GetProductsView (driver)
-    participant UseCase as GetProducts (hexagon)
-    participant Port as ProductDirectoryPort
-    participant Adapter as DummyJSON adapter
-    participant API as DummyJSON
-    User->>View: search or change sort
-    View->>UseCase: getProducts(query, sort)
-    UseCase->>Port: findAll()
-    Port->>Adapter: findAll()
-    Adapter->>API: GET /products/
-    API-->>Adapter: JSON
-    Adapter-->>UseCase: Product entities
-    UseCase-->>View: filtered product data
-    View-->>User: formatted cards
-```
-
-For a bookmark, `BookmarksProvider` calls `ToggleBookmark`, which reads the driven store and creates or removes a `Bookmark`. It then calls `GetBookmarks`, which updates the button in each card and the drawer. It ignores a late initial bookmark response once a toggle has started.
-
-Views belong in their module's `adapters/<technology>/`, not in a host. They receive driver ports as props and import their hexagon entry point, their own folder, React, and the design system. The host imports module APIs, React, and the design system; it selects implementations and arranges views. This separation allows views to run with test doubles or in different hosts. The architecture test also prevents adapters from reaching driven adapters directly; views placed in a host would escape that check.
-
-The [web entry point](https://github.com/adbayb/hexagonal-architecture/blob/main/hexagonal-architecture/src/hosts/web/index.tsx) performs the composition:
-
-1. Construct the product directory and one bookmark store.
-2. Inject them into `GetProducts`, `GetBookmarks`, and `ToggleBookmark`.
-3. Pass the use cases to `GetProductsView` and `BookmarksProvider` through driver-port props.
-4. Fill the `actionSlot` of `GetProductsView` with `BookmarkButton`.
-5. Mount the page when the root element exists.
-
-The two bookmark use cases receive the same store instance. Creating separate instances would give them separate bookmark lists. The product adapter receives `globalThis.fetch.bind(globalThis)`: a browser's `fetch` needs its global receiver when called from the adapter. No dependency injection framework or service locator is involved.
-
-`BookmarksProvider` owns the bookmark list, its errors, and pending actions, so that every button, the counter, and the drawer stay in sync. `GetProductsView` owns loading, errors, and search input. It guards against older search results replacing newer ones; it does not cancel the HTTP request when the input changes. Each search or sort invokes `GetProducts`, which asks the directory for products again. The adapter sets a ten-second request timeout.
-
-Dependency inversion and constructor injection keep wiring in the host and use cases dependent on ports; adapters map external data at the boundary. The product directory is a purpose-specific port, not a general repository or database abstraction. The React view combines interaction and presentation state; unlike the companion Clean Architecture example, this project does not introduce separate controller, presenter, gateway, and data-source layers.
+The [memory bookmark adapter](src/modules/bookmark/adapters/memory/memory-bookmark-store-adapter.ts) is shared by both bookmark use cases but is neither durable nor synchronized across tabs. Its read-then-write toggle is not atomic for multiple clients. The [web host](src/hosts/web/index.tsx) wires the adapters, use cases, and views.
 
 ### Class-based and functional implementations
 
@@ -482,44 +360,13 @@ These snippets are not a second maintained implementation; adopting them require
 
 ### Development and test strategy
 
-[Garrido de Paz's development sequence](https://jmgarridopaz.github.io/content/hexagonalarchitecture-ig/chapter3.html) uses test cases as the first drivers. It separates completing the isolated hexagon from integrating real technologies:
+[Garrido de Paz's development sequence](https://jmgarridopaz.github.io/content/hexagonalarchitecture-ig/chapter3.html) starts with tests driving the isolated hexagon, then integrates real adapters. Tests are colocated with the code they exercise; for example, [`get-products.test.ts`](src/modules/catalog/hexagon/use-cases/get-products.test.ts) injects a directory double.
 
-| Stage | Driver | Hexagon   | Driven side | Purpose                                                   |
-| ----- | ------ | --------- | ----------- | --------------------------------------------------------- |
-| 1     | Test   | Hardcoded | None        | Establish the driver contract and test harness.           |
-| 2     | Test   | Real      | Doubles     | Finish application behavior without real devices.         |
-| 3     | Real   | Real      | Doubles     | Exercise the real driver independently of driven devices. |
-| 4     | Test   | Real      | Real        | Exercise the driven integration using a test driver.      |
-| 5     | Real   | Real      | Real        | Run the assembled application.                            |
-
-These are recommended development stages, not five implementations retained in this repository. The hardcoded first stage is not retained. Isolated scenarios become regression tests once real adapters are connected.
-
-For example, [`get-products.test.ts`](https://github.com/adbayb/hexagonal-architecture/blob/main/hexagonal-architecture/src/modules/catalog/hexagon/use-cases/get-products.test.ts) injects an in-memory `ProductDirectoryPort` into the real `GetProducts`, calls the driver port, and asserts filtering, sorting, empty results, and errors. The test owns its product data and needs neither React nor DummyJSON. [`toggle-bookmark.test.ts`](https://github.com/adbayb/hexagonal-architecture/blob/main/hexagonal-architecture/src/modules/bookmark/hexagon/use-cases/toggle-bookmark.test.ts) uses one fake store across both bookmark use cases to check the resulting state.
-
-| Scope                                              | Driver and driven side                                           | What it verifies                                                                  |
-| -------------------------------------------------- | ---------------------------------------------------------------- | --------------------------------------------------------------------------------- |
-| `modules/*/hexagon/use-cases/*.test.ts`            | Test calls the real use case with in-memory doubles.             | Search, ordering, empty results, errors, and bookmark rules without real devices. |
-| `modules/*/adapters/{dummy-json,memory}/*.test.ts` | Tests call the real adapter; the network response is controlled. | JSON mapping and failures, and session bookmark storage.                          |
-| `modules/catalog/adapters/web/*.test.tsx`          | `GetProductsView` calls controlled use cases and data.           | Search, product actions, loading, errors, and out-of-order responses.             |
-| `modules/bookmark/adapters/web/*.test.tsx`         | Bookmark views call controlled use cases and data.               | The button, counter, and drawer staying in sync, and errors.                      |
-| `hosts/web/index.test.tsx`                         | The web host runs with a controlled network response.            | Module composition, the shared bookmark store, and the browser fetch receiver.    |
-| `architecture.test.ts`                             | Test inspects imports.                                           | Dependency direction, module isolation, and the public entry points.              |
-
-Here "acceptance" means driving the isolated hexagon, not an end-to-end browser test. The browser tests use a simulated DOM and the adapter test controls HTTP responses; neither proves the availability of the live API. `pnpm build` also type-checks and bundles the real composition.
-
-To add another driven technology, implement an existing driven port in its own adapter, map the external representation at that boundary, test success and failure behavior, and wire it in the host. Keep the existing isolated tests: they should not need the new device. A durable or shared bookmark store would also need an atomic toggle or another concurrency strategy; the current read-then-write operation alone is not sufficient for multiple clients.
-
-To add another driver, call the existing driver ports from an adapter in the module's `adapters/<technology>/`, including any views, and provide a host in `hosts/<driver>/` that supplies its dependencies. Do not have the new driver call the product directory or bookmark store directly: that bypasses the use cases. Add driver-specific tests alongside the adapter.
-
-To add application behavior, define the conversation at a driver port, write isolated scenarios using driven-port doubles, and implement the use case and domain changes before connecting any required real adapter. The current [architecture test](https://github.com/adbayb/hexagonal-architecture/blob/main/hexagonal-architecture/src/architecture.test.ts) checks part of the dependency rule; extend its checks if the layout or import conventions change.
+Adapter tests control network responses, and view tests use a simulated DOM; they do not prove the live API is available. The [bookmark store contract](src/modules/bookmark/hexagon/ports/driven/bookmark-store-port.contract.ts) is checked against both the adapter and its double. Run the isolated and complete suites using the commands in [Usage](#-usage).
 
 ### Relationship to Clean Architecture
 
-Both approaches protect application rules from external technologies, but their vocabulary and internal organization differ. Hexagonal architecture emphasizes purposeful conversations through ports and swappable adapters around an inside/outside boundary. Clean Architecture describes a dependency rule and layers such as entities, use cases, interface adapters, and frameworks.
-
-Both projects have the same `catalog` and `bookmark` modules, composed by a host, so the difference lies inside each module. Here a module contains one hexagon with domain and use-case directories, surrounded by adapters. In the [companion Clean Architecture project](https://github.com/adbayb/clean-architecture), a module contains feature and entity slices, each with its own layers. Its controller and presenter collaborate through input and output boundaries; this example returns plain data through driver ports and formats it in the view. Neither organization is implied merely by drawing a hexagon. In both, source dependencies and tests matter more than directory names alone.
-
-This hexagonal implementation is lighter than the companion Clean Architecture project: it uses fewer layers, abstractions, and indirections. Hexagonal architecture is less prescriptive about the application's internal organization, though an implementation can still add complexity. Clean Architecture's additional separation can help organize complex business rules and use cases, at the cost of more components and wiring. Domain-driven design can complement either approach when the business domain warrants it.
+Both approaches protect application rules from technology. This project groups each module around a hexagon and its ports; the [Clean Architecture example](https://github.com/adbayb/clean-architecture) uses feature and entity slices with separate layers. Its controller and presenter use input and output boundaries, while this example returns data through driver ports for views to format.
 
 <br>
 
