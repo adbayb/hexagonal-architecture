@@ -1,13 +1,13 @@
 # AGENTS.md
 
-This repo is `hexagonal-architecture`: An hexagonal architecture example to implement testable and evolutive systems.
+This repo is `hexagonal-architecture`: A hexagonal architecture example to implement testable and evolutive systems.
 Scaffolded with `@adbayb/stack`; workflow scripts delegate to the `stack` binary.
 
 > Extend any section below as rules emerge.
 
 ## Project overview
 
-- `hexagonal-architecture`: An hexagonal architecture example to implement testable and evolutive systems.
+- `hexagonal-architecture`: A hexagonal architecture example to implement testable and evolutive systems.
 - Repository: `git@github.com:adbayb/hexagonal-architecture.git` (`adbayb/hexagonal-architecture`).
 - `hexagonal-architecture/`: private React catalog website; `src/modules/<module>/` holds one business capability with its own `hexagon/`, `adapters/`, and public `index.ts`; `src/hosts/` composes the modules. A module never imports another module. Work on one module at a time: only its `index.ts` and the hosts affect others. Tests are colocated with the code they exercise.
 - Root configs: `oxlint.config.ts` extends the `@adbayb/stack` preset, `oxfmt.config.ts` re-exports its preset, `tsconfig.json` extends the shared preset, and `turbo.json` is local. Extend, don't replace.
@@ -43,7 +43,7 @@ Focused: `pnpm check --filter <code|formatting> [files...]` (files only apply to
 - Use Vitest for tests.
 - When a driven port has a shared `.contract.ts` helper, invoke it from the adapter and test-double `.test.ts` files.
 - Run `pnpm check` and `pnpm test` before finishing; fix regressions, report pre-existing failures.
-- Test design and baseline handling: `software-design` reference `testing-refactoring.md`.
+- Test design and baseline handling: `software-design` skill.
 
 ## Code style guidelines
 
@@ -58,7 +58,7 @@ Design/style defaults: the `software-design` skill (SKILL.md + references). Load
 ## Security considerations
 
 - Never commit secrets; use env vars, keep `.env*` ignored, and never log/print them.
-- Code-level security rules: `software-design` reference `security.md`.
+- Code-level security rules: `software-design` skill.
 - Pin devDependencies exactly (`saveExact`, `workspace:*` locally); use caret for `dependencies` and `peerDependencies` (`workspace:^` for local deps); peer ranges stay explicit. `stack check` enforces; review Renovate.
 
 ## PR instructions

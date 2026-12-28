@@ -1,6 +1,6 @@
 <div align="center">
     <h1>🏗️ Hexagonal architecture</h1>
-    <strong>An hexagonal architecture example to implement testable and evolutive systems</strong>
+    <strong>A hexagonal architecture example to implement testable and evolutive systems</strong>
 </div>
 <br>
 <br>
@@ -65,6 +65,8 @@ Hexagonal architecture and the [Clean Architecture example](https://github.com/a
 
 Hexagonal architecture focuses on the inside/outside boundary and leaves the hexagon's internal structure open. Its smaller set of prescribed concepts can make an implementation more straightforward to set up and learn, helping contributors onboard and make changes sooner. This implementation has fewer layers and indirections than the Clean Architecture example, though either approach can use more or fewer abstractions depending on design choices.
 
+When the code mostly validates, maps, and stores data, ports only forward calls. Prefer plain slices there, as in the [Vertical Slice Architecture example](https://github.com/adbayb/vertical-slice-architecture), which implements a similar catalog with the same modules.
+
 ### Design principles
 
 - Keep application behavior inside the hexagon and keep frameworks, devices, and external services outside it.
@@ -73,7 +75,7 @@ Hexagonal architecture focuses on the inside/outside boundary and leaves the hex
 - Keep adapters thin around external concerns. Translate data and protocols without taking over domain rules or use-case orchestration.
 - Depend on abstractions, not on concrete adapters or devices. The hexagon can own the contracts that adapters implement.
 - Test the hexagon in isolation with test doubles, then test adapters and composition with integration or contract tests. Passing types does not prove equivalent behavior.
-- Use modules for distinct business capabilities when boundaries improve ownership and evolution. Modules should not import each other's internals; a host composes their public APIs.
+- Use modules for distinct business capabilities when boundaries improve ownership and evolution. Modules never import each other, not even their public APIs; a host composes them.
 - Choose abstraction only when it protects likely variation or testability. Ports and adapters add structure and indirection that simple stable code may not need.
 
 The diagram shows how these principles are applied in the catalog and bookmark modules:
@@ -123,6 +125,8 @@ Ports and adapters do not require modules, but for an application with more than
 The hexagon depends on its own ports, not on adapters or devices. Views are driver adapters within their modules, and the host injects implementations. Clear contracts and colocated behavior can support high cohesion and low coupling, provided contributors keep the boundaries intact. Changes to a module's public API or to the host still require coordination and integration testing.
 
 The modules in this example ship as one application. Compared with [microservices](https://martinfowler.com/articles/microservices.html) or [micro frontends](https://martinfowler.com/articles/micro-frontends.html), this avoids separate service or frontend deployments and their associated integration and operational overhead. The trade-off is that teams deploy and roll back the application together; modules do not gain independent deployment or runtime isolation.
+
+Each module can choose its own inner structure behind its `index.ts`. Both modules here use a hexagon so they can be compared, but a module without application rules could keep [flat slices](https://github.com/adbayb/vertical-slice-architecture). When a single capability of a flat module has rules to isolate, its slice folder can hold `hexagon/` and `adapters/` while its neighbors stay flat. The architecture test and the lint configuration expect one hexagon per module, so extend them before mixing structures.
 
 With only one identified module, omit the `modules/` level: a folder with a single child adds nesting without separating anything. Capabilities belong to the same module when they share a language, data, and an owner, and usually change together. A second module that is only planned does not count.
 
@@ -448,6 +452,7 @@ Adopting these factories requires running the isolated, adapter, view, and host 
 - [BuckPal article](https://reflectoring.io/spring-hexagonal/) and [source](https://github.com/thombergs/buckpal): an example separating domain objects, use cases, ports, and adapters.
 - [devonfw's hexagonal architecture guide](https://devonfw.github.io/docs/java/current/architecture/hexagonal_architecture.html): a core split into domain, ports, and use cases.
 - [Clean Architecture](https://github.com/adbayb/clean-architecture): a website showing a different approach to separating application rules from technology.
+- [Vertical Slice Architecture](https://github.com/adbayb/vertical-slice-architecture): a similar website whose slices need no ports or layers.
 - [Stack single-project template](https://github.com/adbayb/stack/tree/main/stack/templates/single-project): the workspace bootstrap and tooling.
 
 <br>
