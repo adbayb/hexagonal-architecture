@@ -124,17 +124,19 @@ The hexagon depends on its own ports, not on adapters or devices. Views are driv
 
 The modules in this example ship as one application. Compared with [microservices](https://martinfowler.com/articles/microservices.html) or [micro frontends](https://martinfowler.com/articles/micro-frontends.html), this avoids separate service or frontend deployments and their associated integration and operational overhead. The trade-off is that teams deploy and roll back the application together; modules do not gain independent deployment or runtime isolation.
 
-Flattening can make sense for a very small application whose few capabilities are tightly related, usually change together, and have the same owner. In that case, per-capability boundaries may add folder nesting and coordination without supporting independent evolution. A flatter layout can still preserve hexagonal ports and adapters, but contributors must maintain dependency direction across the shared folders. Split capabilities into modules as their boundaries, ownership, or change patterns become distinct.
+With only one identified module, omit the `modules/` level: a folder with a single child adds nesting without separating anything. Capabilities belong to the same module when they share a language, data, and an owner, and usually change together. A second module that is only planned does not count.
 
-For example, a flatter layout could group the same code by technical role:
+Flattening removes the module level and its `index.ts`, not the hexagon. Keep `hexagon/` and `adapters/` as separate folders, so the boundary between inside and outside stays visible:
 
 ```text
 src/
-├── domain/
-├── ports/
-│   ├── driver/
-│   └── driven/
-├── use-cases/
+├── hexagon/
+│   ├── index.ts
+│   ├── domain/
+│   ├── ports/
+│   │   ├── driver/
+│   │   └── driven/
+│   └── use-cases/
 ├── adapters/
 │   ├── web/
 │   ├── dummy-json/
@@ -142,6 +144,8 @@ src/
 └── hosts/
     └── web/
 ```
+
+The host then imports `hexagon/index.ts` and the adapter files directly. Adapt both checks, which locate the hexagon under `modules/<module>/`: in the architecture test, update the paths and let hosts import `hexagon/index.ts` and `adapters/`; in the lint configuration, update the glob, otherwise the device-global restriction silently stops applying. When a second module is identified, move `hexagon/` and `adapters/` into `modules/<module>/` and add its `index.ts`.
 
 ### Source layout
 
