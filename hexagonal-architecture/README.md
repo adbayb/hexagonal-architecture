@@ -55,7 +55,17 @@ In [Alistair Cockburn's original description](https://alistair.cockburn.us/hexag
 
 The React view and the isolated tests are different drivers of the same application. Likewise, a product directory test double and the DummyJSON adapter can supply the same driven port. The application can therefore be exercised without React or the network. Swapping an adapter still requires integration testing: sharing a type does not prove that two implementations have the same behavior.
 
-### General guidelines
+### When hexagonal architecture fits
+
+Ports and adapters are useful when application behavior needs to run without a UI or live service, or when a team expects to replace an implementation. Tests can drive the hexagon with doubles, and a new adapter can connect another technology or data source to the same port. Integration and contract tests remain necessary: a compatible type alone does not establish equivalent behavior.
+
+The trade-offs are additional ports, adapters, mapping, and wiring, which can outweigh their value for simple or stable functionality. Following a call through those boundaries can also take more work. For coding agents, explicit contracts and isolated tests provide a focused place to make and check changes, but generated code still needs review and integration tests; the architecture does not guarantee correctness.
+
+Hexagonal architecture and the [Clean Architecture example](https://github.com/adbayb/clean-architecture) both protect application rules from technology. The `catalog` and `bookmark` examples align, making module-by-module comparison possible. Clean Architecture uses feature and entity slices with separate layers; its controller and presenter use input and output boundaries, while this example returns data through driver ports for views to format.
+
+Hexagonal architecture focuses on the inside/outside boundary and leaves the hexagon's internal structure open. Its smaller set of prescribed concepts can make an implementation more straightforward to set up and learn, helping contributors onboard and make changes sooner. This implementation has fewer layers and indirections than the Clean Architecture example, though either approach can use more or fewer abstractions depending on design choices.
+
+### Design principles
 
 - Keep application behavior inside the hexagon and keep frameworks, devices, and external services outside it.
 - Express ports as application purposes, not technologies or implementation details. A driver port describes a capability the application offers; a driven port describes a capability the application needs.
@@ -65,6 +75,8 @@ The React view and the isolated tests are different drivers of the same applicat
 - Test the hexagon in isolation with test doubles, then test adapters and composition with integration or contract tests. Passing types does not prove equivalent behavior.
 - Use modules for distinct business capabilities when boundaries improve ownership and evolution. Modules should not import each other's internals; a host composes their public APIs.
 - Choose abstraction only when it protects likely variation or testability. Ports and adapters add structure and indirection that simple stable code may not need.
+
+The diagram shows how these principles are applied in the catalog and bookmark modules:
 
 ```mermaid
 flowchart LR
@@ -102,48 +114,7 @@ flowchart LR
 
 At runtime a use case calls an injected driven port, which forwards to an adapter. Isolated tests call the driver ports with test doubles instead of devices.
 
-### File structure
-
-Each module groups one capability's domain, application logic, ports, and adapters. See [Combining modules and hexagonal architecture](#combining-modules-and-hexagonal-architecture) for why the source is scoped by modules.
-
-```text
-src/                                      # Application source
-├── modules/                              # Business capabilities
-│   ├── bookmark/                         # Toggle bookmarks and render bookmark views
-│   │   ├── hexagon/                      # Business rules, use cases, and ports
-│   │   │   ├── domain/                   # Bookmark domain model
-│   │   │   ├── ports/                    # Application interaction contracts
-│   │   │   │   ├── driver/               # Inbound contracts
-│   │   │   │   └── driven/               # Outbound contracts
-│   │   │   └── use-cases/                # Bookmark application operations
-│   │   └── adapters/                     # Implementations outside the hexagon
-│   │       ├── memory/                   # In-memory bookmark store
-│   │       └── web/                      # React driver adapters
-│   └── catalog/                          # Retrieve, search, sort, and display products
-│       ├── hexagon/                      # Catalog business rules, use cases, and ports
-│       │   ├── domain/                   # Product domain model
-│       │   ├── ports/                    # Application interaction contracts
-│       │   │   ├── driver/               # Inbound contracts
-│       │   │   └── driven/               # Outbound contracts
-│       │   └── use-cases/                # Catalog application operations
-│       └── adapters/                     # Implementations outside the hexagon
-│           ├── dummy-json/               # Remote product directory
-│           └── web/                      # React driver adapters
-└── hosts/                                # Application entry points
-    └── web/                              # Wires both modules and starts the web app
-```
-
-### Choosing hexagonal architecture
-
-Ports and adapters are useful when application behavior needs to run without a UI or live service, or when a team expects to replace an implementation. Tests can drive the hexagon with doubles, and a new adapter can connect another technology or data source to the same port. Integration and contract tests remain necessary: a compatible type alone does not establish equivalent behavior.
-
-The trade-offs are additional ports, adapters, mapping, and wiring, which can outweigh their value for simple or stable functionality. Following a call through those boundaries can also take more work. For coding agents, explicit contracts and isolated tests provide a focused place to make and check changes, but generated code still needs review and integration tests; the architecture does not guarantee correctness.
-
-Hexagonal architecture and the [Clean Architecture example](https://github.com/adbayb/clean-architecture) both protect application rules from technology. The `catalog` and `bookmark` examples align, making module-by-module comparison possible. Clean Architecture uses feature and entity slices with separate layers; its controller and presenter use input and output boundaries, while this example returns data through driver ports for views to format.
-
-Hexagonal architecture focuses on the inside/outside boundary and leaves the hexagon's internal structure open. Its smaller set of prescribed concepts can make an implementation more straightforward to set up and learn, helping contributors onboard and make changes sooner. This implementation has fewer layers and indirections than the Clean Architecture example, though either approach can use more or fewer abstractions depending on design choices.
-
-### Combining modules and hexagonal architecture
+### Modularity and hexagonal architecture
 
 This example combines [modular architecture](https://www.kamilgrzybek.com/blog/posts/modular-monolith-primer) with ports and adapters: each module groups one business capability, including its hexagon, adapters, and tests. `catalog` retrieves, searches, sorts, and displays products; `bookmark` toggles and stores bookmarks and provides their views. Modules do not import each other; the [web host](https://github.com/adbayb/hexagonal-architecture/blob/main/hexagonal-architecture/src/hosts/web/index.tsx) composes them through their public `index.ts` files. Garrido de Paz's guide calls this composition startup.
 
@@ -170,6 +141,37 @@ src/
 │   └── memory/
 └── hosts/
     └── web/
+```
+
+### Source layout
+
+Each module groups one capability's domain, application logic, ports, and adapters.
+
+```text
+src/                                      # Application source
+├── modules/                              # Business capabilities
+│   ├── bookmark/                         # Toggle bookmarks and render bookmark views
+│   │   ├── hexagon/                      # Business rules, use cases, and ports
+│   │   │   ├── domain/                   # Bookmark domain model
+│   │   │   ├── ports/                    # Application interaction contracts
+│   │   │   │   ├── driver/               # Inbound contracts
+│   │   │   │   └── driven/               # Outbound contracts
+│   │   │   └── use-cases/                # Bookmark application operations
+│   │   └── adapters/                     # Implementations outside the hexagon
+│   │       ├── memory/                   # In-memory bookmark store
+│   │       └── web/                      # React driver adapters
+│   └── catalog/                          # Retrieve, search, sort, and display products
+│       ├── hexagon/                      # Catalog business rules, use cases, and ports
+│       │   ├── domain/                   # Product domain model
+│       │   ├── ports/                    # Application interaction contracts
+│       │   │   ├── driver/               # Inbound contracts
+│       │   │   └── driven/               # Outbound contracts
+│       │   └── use-cases/                # Catalog application operations
+│       └── adapters/                     # Implementations outside the hexagon
+│           ├── dummy-json/               # Remote product directory
+│           └── web/                      # React driver adapters
+└── hosts/                                # Application entry points
+    └── web/                              # Wires both modules and starts the web app
 ```
 
 ### Components and naming conventions
@@ -202,13 +204,13 @@ The driver port, its method, and its use case share the same intent: `GetProduct
 
 Name ports for a purpose in the application's language, not a technology such as `HttpPort` or a bare entity such as `ProductPort`. Avoid vague suffixes such as `Service`, `Manager`, and `Impl`, and do not imply capabilities beyond the contract.
 
-### Development and test strategy
+### Development and testing strategy
 
 [Garrido de Paz's development sequence](https://jmgarridopaz.github.io/content/hexagonalarchitecture-ig/chapter3.html) starts with tests driving the isolated hexagon, then integrates real adapters. Tests are colocated with the code they exercise; for example, [`get-products.test.ts`](https://github.com/adbayb/hexagonal-architecture/blob/main/hexagonal-architecture/src/modules/catalog/hexagon/use-cases/get-products.test.ts) injects a directory double.
 
 The [architecture test](https://github.com/adbayb/hexagonal-architecture/blob/main/hexagonal-architecture/src/architecture.test.ts) checks module import boundaries, and the [lint configuration](https://github.com/adbayb/hexagonal-architecture/blob/main/oxlint.config.ts) restricts device globals. These checks do not prove that adapters behave equivalently. Adapter tests control network responses, and view tests use a simulated DOM; they do not prove the live API is available. The [bookmark store contract](https://github.com/adbayb/hexagonal-architecture/blob/main/hexagonal-architecture/src/modules/bookmark/hexagon/ports/driven/bookmark-store.contract.ts) is checked against both the adapter and its double. Run the complete suite using the commands in [Usage](#-usage).
 
-### Class-based and functional implementations
+### Class-based and functional approaches
 
 Hexagonal architecture does not require classes. This implementation uses classes for entities, use cases, and driven adapters to make the named roles, implemented ports, constructor dependencies, and instance-owned state visible. This also follows the class-oriented Clean Architecture examples. React components remain functions.
 
