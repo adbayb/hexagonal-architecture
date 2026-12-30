@@ -154,26 +154,31 @@ These are modularity choices, not requirements of hexagonal architecture. A dire
 
 With only one identified module, omit the `modules/` level: a folder with a single child adds nesting without separating anything. Capabilities belong to the same module when they share a language, data, and an owner, and usually change together. A second module that is only planned does not count.
 
+`src/shared/` is optional in a single-module application. Keep shared business behavior in the hexagon, and keep helpers local until multiple consumers need the same stable, domain-independent primitive. If such a need arises, the shared slice layout described above also applies here; the hexagon must remain independent of technology-specific helpers.
+
 Flattening removes the module level and its `index.ts`, not the hexagon. Keep `hexagon/` and `adapters/` as separate folders, so the boundary between inside and outside stays visible:
 
 ```text
-src/
-├── hexagon/
-│   ├── index.ts
-│   ├── domain/
-│   ├── ports/
-│   │   ├── driver/
-│   │   └── driven/
-│   └── use-cases/
-├── adapters/
-│   ├── web/
-│   ├── dummy-json/
-│   └── memory/
-└── hosts/
-    └── web/
+src/                              # application source
+├── hexagon/                      # application behavior
+│   ├── index.ts                  # hexagon API
+│   ├── domain/                   # domain models and rules
+│   ├── ports/                    # application contracts
+│   │   ├── driver/               # capabilities the application offers
+│   │   └── driven/               # capabilities the application needs
+│   └── use-cases/                # application use cases
+├── adapters/                     # technology-specific implementations
+│   ├── web/                      # React views
+│   ├── dummy-json/               # product directory adapter
+│   └── memory/                   # in-memory bookmark store adapter
+├── shared/                       # optional shared primitives
+└── hosts/                        # application entry points and composition
+    └── web/                      # web host
 ```
 
 The host then imports `hexagon/index.ts` and the adapter files directly. Adapt both checks, which locate the hexagon under `modules/<module>/`: in the architecture test, update the paths and let hosts import `hexagon/index.ts` and `adapters/`; in the lint configuration, update the glob, otherwise the device-global restriction silently stops applying. When a second module is identified, move `hexagon/` and `adapters/` into `modules/<module>/` and add its `index.ts`.
+
+If adding `src/shared/`, also adapt the architecture test to allow its entry points where appropriate. Verify allowed shared imports and the hexagon's independence from adapters and devices.
 
 ### Source layout
 
