@@ -128,6 +128,30 @@ The modules in this example ship as one application. Compared with [microservice
 
 Each module can choose its own inner structure behind its `index.ts`. Both modules here use a hexagon so they can be compared, but a module without application rules could keep [flat slices](https://github.com/adbayb/vertical-slice-architecture). When a single capability of a flat module has rules to isolate, its slice folder can hold `hexagon/` and `adapters/` while its neighbors stay flat. The architecture test and the lint configuration expect one hexagon per module, so extend them before mixing structures.
 
+#### Shared code
+
+This example has no cross-module shared directory. Keep code in its owning module until multiple modules need the same behavior; some duplication is cheaper than coordinating a premature abstraction. Use cases within a module can share its domain and ports without introducing a cross-module dependency.
+
+If several modules need the same stable, domain-independent primitive, such as a small pure formatting or validation function with identical semantics, a narrowly scoped shared entry point can be an alternative to duplication. Low update frequency reduces coordination but does not remove coupling: agree on ownership and test the consumers when its contract changes. Avoid a catch-all utility module, shared mutable state, and business models whose meaning differs between modules. An intentionally shared domain model is a separate shared-kernel decision that requires coordination between its owners.
+
+Place such code under `hexagonal-architecture/src/shared/<slice>/`, alongside `modules/` and `hosts/`. Name each shared slice with a singular noun or noun phrase describing its responsibility, in kebab-case, for example `shared/text-normalization/`. Expose its supported API through its own `index.ts`; keep unrelated primitives in separate slices rather than a single shared barrel. A shared slice is a grouping of shared code, not another hexagon.
+
+This is guidance for a future need, not a directory or exception implemented here. The architecture test currently rejects module imports outside their own module. Before adding shared code, adapt the test and verify that allowed shared imports pass while cross-module imports still fail. Keep the hexagon independent of technology-specific helpers.
+
+#### Interaction patterns
+
+| Need                                      | Pattern                                                                                                     | Trade-off                                                                                       |
+| ----------------------------------------- | ----------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------- |
+| Share domain behavior within a module     | Use cases depend on their module's domain and ports; the host supplies driven adapters.                     | A change to a shared domain contract or port can affect several use cases.                      |
+| Place one module's UI inside another      | The host supplies the catalog view's action slot with the bookmark button.                                  | The host must wire and test the composition.                                                    |
+| Pass data between modules                 | The host can map public contracts into each module's vocabulary.                                            | Keep mapping simple and business rules in their owning modules.                                 |
+| Connect module behavior                   | A consumer-owned driven port can be implemented by a host-owned adapter wired to the provider's public API. | The contract and wiring require coordination; this example does not implement this integration. |
+| Share a generic primitive between modules | A small shared entry point can serve real consumers, after the boundary rules are adapted.                  | Changes require coordination; this example does not implement one.                              |
+
+These are modularity choices, not requirements of hexagonal architecture. A direct dependency on a stable public contract can be simpler when the benefit outweighs coupling, but it would require relaxing this repository's current rules. Events can support independent reactions when eventual consistency is acceptable; they also need explicit delivery, duplicate-handling, and ordering decisions. Do not introduce a bus solely to avoid an import.
+
+#### Single-module applications
+
 With only one identified module, omit the `modules/` level: a folder with a single child adds nesting without separating anything. Capabilities belong to the same module when they share a language, data, and an owner, and usually change together. A second module that is only planned does not count.
 
 Flattening removes the module level and its `index.ts`, not the hexagon. Keep `hexagon/` and `adapters/` as separate folders, so the boundary between inside and outside stays visible:
