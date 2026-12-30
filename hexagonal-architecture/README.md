@@ -159,21 +159,21 @@ With only one identified module, omit the `modules/` level: a folder with a sing
 Flattening removes the module level and its `index.ts`, not the hexagon. Keep `hexagon/` and `adapters/` as separate folders, so the boundary between inside and outside stays visible:
 
 ```text
-src/
-├── hexagon/
-│   ├── index.ts
-│   ├── domain/
-│   ├── ports/
-│   │   ├── driver/
-│   │   └── driven/
-│   └── use-cases/
-├── adapters/
-│   ├── web/
-│   ├── dummy-json/
-│   └── memory/
+src/                              # application source
+├── hexagon/                      # application behavior
+│   ├── index.ts                  # hexagon API
+│   ├── domain/                   # domain models and rules
+│   ├── ports/                    # application contracts
+│   │   ├── driver/               # capabilities the application offers
+│   │   └── driven/               # capabilities the application needs
+│   └── use-cases/                # application use cases
+├── adapters/                     # technology-specific implementations
+│   ├── web/                      # React views
+│   ├── dummy-json/               # product directory adapter
+│   └── memory/                   # in-memory bookmark store adapter
 ├── shared/                       # optional shared primitives
-└── hosts/
-    └── web/
+└── hosts/                        # application entry points and composition
+    └── web/                      # web host
 ```
 
 The host then imports `hexagon/index.ts` and the adapter files directly. Adapt both checks, which locate the hexagon under `modules/<module>/`: in the architecture test, update the paths and let hosts import `hexagon/index.ts` and `adapters/`; in the lint configuration, update the glob, otherwise the device-global restriction silently stops applying. When a second module is identified, move `hexagon/` and `adapters/` into `modules/<module>/` and add its `index.ts`.
