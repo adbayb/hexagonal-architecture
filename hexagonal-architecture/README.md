@@ -171,6 +171,7 @@ src/
 │   ├── web/
 │   ├── dummy-json/
 │   └── memory/
+├── shared/                       # optional shared primitives
 └── hosts/
     └── web/
 ```
