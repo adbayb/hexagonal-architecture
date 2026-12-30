@@ -107,8 +107,6 @@ flowchart LR
     host -->|composes| bookmark
 ```
 
-<a id="modules-hexagons-and-components"></a>
-
 #### Scopes
 
 | Scope     | Groups                                           | Main question                                                     | Dependency rule in this example                                                                          | Example                                                  |
@@ -137,8 +135,6 @@ Isolated tests can call the same driver ports with test doubles instead of devic
 - Test the hexagon in isolation with test doubles, then test adapters and composition with integration or contract tests. Passing types does not prove equivalent behavior.
 - Use modules for distinct business capabilities when boundaries improve ownership and evolution. Modules never import each other, not even their public APIs; a host composes them.
 - Choose abstraction only when it protects likely variation or testability. Ports and adapters add structure and indirection that simple stable code may not need.
-
-<a id="modularity-and-hexagonal-architecture"></a>
 
 ### Modules
 
