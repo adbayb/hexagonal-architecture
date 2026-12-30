@@ -134,6 +134,8 @@ This example has no cross-module shared directory. Keep code in its owning modul
 
 If several modules need the same stable, domain-independent primitive, such as a small pure formatting or validation function with identical semantics, a narrowly scoped shared entry point can be an alternative to duplication. Low update frequency reduces coordination but does not remove coupling: agree on ownership and test the consumers when its contract changes. Avoid a catch-all utility module, shared mutable state, and business models whose meaning differs between modules. An intentionally shared domain model is a separate shared-kernel decision that requires coordination between its owners.
 
+Place such code under `hexagonal-architecture/src/shared/<slice>/`, alongside `modules/` and `hosts/`. Name each shared slice with a singular noun or noun phrase describing its responsibility, in kebab-case, for example `shared/text-normalization/`. Expose its supported API through its own `index.ts`; keep unrelated primitives in separate slices rather than a single shared barrel. A shared slice is a grouping of shared code, not another hexagon.
+
 This is guidance for a future need, not a directory or exception implemented here. The architecture test currently rejects module imports outside their own module. Before adding shared code, adapt the test and verify that allowed shared imports pass while cross-module imports still fail. Keep the hexagon independent of technology-specific helpers.
 
 #### Interaction patterns
