@@ -116,7 +116,9 @@ flowchart LR
 
 At runtime a use case calls an injected driven port, which forwards to an adapter. Isolated tests call the driver ports with test doubles instead of devices.
 
-### Modularity and hexagonal architecture
+<a id="modularity-and-hexagonal-architecture"></a>
+
+### Modules
 
 This example combines [modular architecture](https://www.kamilgrzybek.com/blog/posts/modular-monolith-primer) with ports and adapters: each module groups one business capability, including its hexagon, adapters, and tests. `catalog` retrieves, searches, sorts, and displays products; `bookmark` toggles and stores bookmarks and provides their views. Modules do not import each other; the [web host](https://github.com/adbayb/hexagonal-architecture/blob/main/hexagonal-architecture/src/hosts/web/index.tsx) composes them through their public `index.ts` files. Garrido de Paz's guide calls this composition startup.
 
@@ -211,9 +213,19 @@ src/                                      # Application source
     └── web/                              # Wires both modules and starts the web app
 ```
 
-### Components and naming conventions
+### Hexagon
+
+Each module in this example has one `hexagon/`, which owns its domain models, use cases, and driver and driven ports. This is the inside of the boundary: it expresses application behavior without depending on adapters or devices. The module is the larger business boundary; its hexagon is the boundary protecting that module's application behavior. Ports and adapters can also be organized per capability, but this implementation does not have separate feature-slice folders.
 
 The hexagon separates domain entities from use cases, an internal organization choice rather than a requirement of the pattern. Driver ports describe capabilities such as [`GetProductsPort`](https://github.com/adbayb/hexagonal-architecture/blob/main/hexagonal-architecture/src/modules/catalog/hexagon/ports/driver/get-products.ts); driven ports describe needs such as [`ProductDirectoryPort`](https://github.com/adbayb/hexagonal-architecture/blob/main/hexagonal-architecture/src/modules/catalog/hexagon/ports/driven/product-directory.ts) and [`BookmarkStorePort`](https://github.com/adbayb/hexagonal-architecture/blob/main/hexagonal-architecture/src/modules/bookmark/hexagon/ports/driven/bookmark-store.ts).
+
+### Adapters
+
+Adapters live outside the hexagon, within their module. Driver adapters initiate interactions with a driver port, as `GetProductsView` does; driven adapters implement a driven port, as `DummyJsonProductDirectoryAdapter` does. The host creates and connects these implementations through module entry points.
+
+At runtime, the view calls the driver port, `GetProducts` calls the driven port, and the injected DummyJSON adapter retrieves products. Source dependencies point differently: adapters depend on the hexagon's API, while the use case depends on its own ports rather than on the adapter. The architecture test checks these import boundaries.
+
+### Components and naming conventions
 
 [`Product`](https://github.com/adbayb/hexagonal-architecture/blob/main/hexagonal-architecture/src/modules/catalog/hexagon/domain/product.ts) and [`Bookmark`](https://github.com/adbayb/hexagonal-architecture/blob/main/hexagonal-architecture/src/modules/bookmark/hexagon/domain/bookmark.ts) validate their data; use cases coordinate them through the ports. Prices use JavaScript numbers rather than exact monetary arithmetic, so financial calculations would need an explicit precision and rounding policy.
 
@@ -240,6 +252,16 @@ API means application programming interface; SPI means service provider interfac
 The driver port, its method, and its use case share the same intent: `GetProductsPort`, `getProducts`, and `GetProducts`. Port types and driven adapter classes retain their `Port` and `Adapter` suffixes in both modules. A driven adapter adds its implementation to the port's role: `ProductDirectoryPort` becomes `DummyJsonProductDirectoryAdapter`. The implementation name can identify a technology, a data source, or a mechanism such as in-memory storage.
 
 Name ports for a purpose in the application's language, not a technology such as `HttpPort` or a bare entity such as `ProductPort`. Avoid vague suffixes such as `Service`, `Manager`, and `Impl`, and do not imply capabilities beyond the contract.
+
+### Modules, hexagons, and components
+
+| Scope     | Groups                                           | Main question                                                     | Dependency rule in this example                                                                          | Example                                                  |
+| --------- | ------------------------------------------------ | ----------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------- | -------------------------------------------------------- |
+| Module    | A business capability, its hexagon, and adapters | Which part of the business is this?                               | Modules do not import each other; the host composes their entry points.                                  | `catalog`, `bookmark`                                    |
+| Hexagon   | Domain, use cases, and ports                     | Which application behavior is protected from external technology? | The hexagon does not depend on adapters or devices; adapters use its public API.                         | `catalog/hexagon`                                        |
+| Component | A role inside or outside the hexagon             | How does behavior or an external interaction work?                | Use cases depend on ports; driven adapters implement driven ports and driver adapters call driver ports. | `GetProducts`, `ProductDirectoryPort`, DummyJSON adapter |
+
+These are different scopes, not interchangeable names for layers. A module can contain several use cases within one hexagon here. In the [Clean Architecture example](https://github.com/adbayb/clean-architecture), modules instead contain feature and entity slices with layers inside them. In the [Vertical Slice Architecture example](https://github.com/adbayb/vertical-slice-architecture), a feature slice groups one request and its UI, and can call an external service directly without ports and adapters.
 
 ### Development and testing strategy
 
