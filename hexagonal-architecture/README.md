@@ -61,6 +61,8 @@ Ports and adapters are useful when application behavior needs to run without a U
 
 The trade-offs are additional ports, adapters, mapping, and wiring, which can outweigh their value for simple or stable functionality. Following a call through those boundaries can also take more work. For coding agents, explicit contracts and isolated tests provide a focused place to make and check changes, but generated code still needs review and integration tests; the architecture does not guarantee correctness.
 
+#### Comparison with other architecture styles
+
 Hexagonal architecture and the [Clean Architecture example](https://github.com/adbayb/clean-architecture) both protect application rules from technology. The `catalog` and `bookmark` examples align, making module-by-module comparison possible. Clean Architecture uses feature and entity slices with separate layers; its controller and presenter use input and output boundaries, while this example returns data through driver ports for views to format.
 
 Hexagonal architecture focuses on the inside/outside boundary and leaves the hexagon's internal structure open. Its smaller set of prescribed concepts can make an implementation more straightforward to set up and learn, helping contributors onboard and make changes sooner. This implementation has fewer layers and indirections than the Clean Architecture example, though either approach can use more or fewer abstractions depending on design choices.
@@ -207,7 +209,7 @@ These are modularity choices, not requirements of hexagonal architecture. A dire
 
 With only one identified module, omit the `modules/` level: a folder with a single child adds nesting without separating anything. Capabilities belong to the same module when they share a language, data, and an owner, and usually change together. A second module that is only planned does not count.
 
-`src/shared/` is optional in a single-module application. Keep shared business behavior in the hexagon, and keep helpers local until multiple consumers need the same stable, domain-independent primitive. If such a need arises, the shared slice layout described above also applies here; the hexagon must remain independent of technology-specific helpers.
+`src/shared/` is optional in a single-module application (see [Shared code](#shared-code) above); keep shared behavior in the hexagon and keep the hexagon independent of technology-specific helpers.
 
 Flattening removes the module level and its `index.ts`, not the hexagon. Keep `hexagon/` and `adapters/` as separate folders, so the boundary between inside and outside stays visible:
 
@@ -231,17 +233,19 @@ src/                              # application source
 
 The host then imports `hexagon/index.ts` and the adapter files directly. Adapt both checks, which locate the hexagon under `modules/<module>/`: in the architecture test, update the paths and let hosts import `hexagon/index.ts` and `adapters/`; in the lint configuration, update the glob, otherwise the device-global restriction silently stops applying. When a second module is identified, move `hexagon/` and `adapters/` into `modules/<module>/` and add its `index.ts`.
 
-If adding `src/shared/`, also adapt the architecture test to allow its entry points where appropriate. Verify allowed shared imports and the hexagon's independence from adapters and devices.
-
 ### Hexagon
 
 Each module in this example has one `hexagon/`, which owns its domain models, use cases, and driver and driven ports. This is the inside of the boundary: it expresses application behavior without depending on adapters or devices. The module is the larger business boundary; its hexagon is the boundary protecting that module's application behavior.
 
 The hexagon separates domain entities from use cases, an internal organization choice rather than a requirement of the pattern. Driver ports describe capabilities such as [`GetProductsPort`](https://github.com/adbayb/hexagonal-architecture/blob/main/hexagonal-architecture/src/modules/catalog/hexagon/ports/driver/get-products.ts); driven ports describe needs such as [`ProductDirectoryPort`](https://github.com/adbayb/hexagonal-architecture/blob/main/hexagonal-architecture/src/modules/catalog/hexagon/ports/driven/product-directory.ts) and [`BookmarkStorePort`](https://github.com/adbayb/hexagonal-architecture/blob/main/hexagonal-architecture/src/modules/bookmark/hexagon/ports/driven/bookmark-store.ts).
 
+Folders mirror this split: `domain/` holds the models, `use-cases/` the operations, and `ports/driver/` and `ports/driven/` the inbound and outbound contracts (see [Folder structure](#folder-structure)).
+
 ### Adapters
 
 Adapters live outside the hexagon, within their module. Driver adapters initiate interactions with a driver port, as `GetProductsView` does; driven adapters implement a driven port, as `DummyJsonProductDirectoryAdapter` does. The host creates and connects these implementations through module entry points.
+
+In this example, driver adapters are the React views and providers under `adapters/web/`; driven adapters are `adapters/memory/` for bookmarks and `adapters/dummy-json/` for products. They translate data and protocols without owning domain rules or use-case orchestration.
 
 ### Components and naming conventions
 
@@ -279,6 +283,12 @@ Name ports for a purpose in the application's language, not a technology such as
 
 The [architecture test](https://github.com/adbayb/hexagonal-architecture/blob/main/hexagonal-architecture/src/architecture.test.ts) checks module import boundaries, and the [lint configuration](https://github.com/adbayb/hexagonal-architecture/blob/main/oxlint.config.ts) restricts device globals. These checks do not prove that adapters behave equivalently. Adapter tests control network responses, and view tests use a simulated DOM; they do not prove the live API is available. The [bookmark store contract](https://github.com/adbayb/hexagonal-architecture/blob/main/hexagonal-architecture/src/modules/bookmark/hexagon/ports/driven/bookmark-store.contract.ts) is checked against both the adapter and its double. Run the complete suite using the commands in [Usage](#-usage).
 
+##### Parallel work
+
+Independent modules and use cases can be worked on in parallel when each change stays inside its module and hexagon. Assign a module or use case with its ports as the contract, and drive the hexagon with test doubles in isolated tests while the real adapters are integrated separately.
+
+Coordination is still needed for changes to a module's public `index.ts`, host composition, shared ports, the lint configuration, or the lockfile: give them an integration owner, check adapters with contract tests, and run the complete suite after integration.
+
 #### Class-based and functional approaches
 
 Hexagonal architecture does not require classes. This implementation uses classes for entities, use cases, and driven adapters to make the named roles, implemented ports, constructor dependencies, and instance-owned state visible. This also follows the class-oriented Clean Architecture examples. React components remain functions.
@@ -294,212 +304,27 @@ Hexagonal architecture does not require classes. This implementation uses classe
 
 The following illustrative alternative is **not code shipped by this repository**. It replaces the classes while keeping the existing ports, use-case behavior, view, and dependency direction.
 
-The import paths assume the snippets live at the repository root:
-
-```ts
-import type {
-	Bookmark,
-	BookmarkStorePort,
-	GetBookmarksPort,
-	ToggleBookmarkPort,
-} from "./hexagonal-architecture/src/modules/bookmark/hexagon";
-import { ProductCatalogUnavailableError } from "./hexagonal-architecture/src/modules/catalog/hexagon";
-import type {
-	GetProductsPort,
-	Product,
-	ProductDirectoryPort,
-} from "./hexagonal-architecture/src/modules/catalog/hexagon";
-```
-
 ##### Functional entities
 
-Factories can validate and create entities:
-
-```ts
-type ProductProperties = Pick<Product, "id" | "title" | "brand" | "price" | "thumbnail">;
-
-const createProduct = (properties: ProductProperties): Product => {
-	const { id, title, brand, price, thumbnail } = properties;
-
-	if (!id.trim() || !title.trim() || !Number.isFinite(price) || price < 0) {
-		throw new Error("A product requires an id, title, and non-negative price");
-	}
-
-	return {
-		id,
-		title,
-		brand,
-		price,
-		thumbnail,
-		matches: (query) => {
-			const term = query.trim().toLowerCase();
-
-			return (
-				title.toLowerCase().includes(term) || brand?.toLowerCase().includes(term) === true
-			);
-		},
-		summarize: () => ({ id, title, brand, price, thumbnail }),
-	};
-};
-
-const createBookmark = ({ id, title }: Pick<Bookmark, "id" | "title">): Bookmark => {
-	if (!id.trim() || !title.trim()) {
-		throw new Error("A bookmark requires an id and title");
-	}
-
-	return { id, title, summarize: () => ({ id, title }) };
-};
-```
+Factories can validate and create entities.
 
 As with the current public class shape, a caller can construct a compatible object without going through validation.
 
 ##### Functional use cases
 
-A factory can implement the same driver port while closing over the driven port:
+A factory can implement the same driver port while closing over the driven port.
 
-```ts
-const createGetProducts = (productDirectory: ProductDirectoryPort): GetProductsPort => ({
-	async getProducts({ query, sort }) {
-		const matching = (await productDirectory.findAll()).filter((product) =>
-			product.matches(query),
-		);
-		const ordered =
-			sort === "default"
-				? matching
-				: matching.toSorted((left, right) =>
-						sort === "ascending" ? left.price - right.price : right.price - left.price,
-					);
-
-		return ordered.map((product) => product.summarize());
-	},
-});
-```
-
-The bookmark use cases share a driven port and preserve the current read-then-write toggle:
-
-```ts
-const createGetBookmarks = (bookmarkStore: BookmarkStorePort): GetBookmarksPort => ({
-	async getBookmarks() {
-		const bookmarks = await bookmarkStore.findAll();
-		return bookmarks.map((bookmark) => bookmark.summarize());
-	},
-});
-
-const createToggleBookmark = (bookmarkStore: BookmarkStorePort): ToggleBookmarkPort => ({
-	async toggleBookmark(input) {
-		const bookmark = createBookmark(input);
-		const bookmarks = await bookmarkStore.findAll();
-
-		if (bookmarks.some((current) => current.id === bookmark.id)) {
-			await bookmarkStore.remove(bookmark.id);
-			return;
-		}
-
-		await bookmarkStore.create(bookmark);
-	},
-});
-```
+The bookmark use cases share a driven port and preserve the current read-then-write toggle.
 
 ##### Functional driven adapters and composition
 
-The bookmark adapter can keep session state in a closure:
-
-```ts
-const createMemoryBookmarkStore = (): BookmarkStorePort => {
-	let bookmarks: readonly Bookmark[] = [];
-
-	return {
-		async create(bookmark) {
-			bookmarks = [...bookmarks.filter((current) => current.id !== bookmark.id), bookmark];
-		},
-		async findAll() {
-			return [...bookmarks];
-		},
-		async remove(id) {
-			bookmarks = bookmarks.filter((bookmark) => bookmark.id !== id);
-		},
-	};
-};
-```
+The bookmark adapter can keep session state in a closure.
 
 Each call to `createMemoryBookmarkStore()` creates a separate store. A functional host calls it once and passes the resulting port to both bookmark use cases.
 
-The HTTP adapter can also be a factory. This version performs the same shape checks and product construction as the class:
+The HTTP adapter can also be a factory. This version performs the same shape checks and product construction as the class.
 
-```ts
-const createDummyJsonProductDirectory = (get: typeof fetch): ProductDirectoryPort => {
-	const toProduct = (input: unknown): Product => {
-		if (
-			typeof input !== "object" ||
-			input === null ||
-			!("id" in input) ||
-			!("title" in input) ||
-			!("price" in input) ||
-			!("thumbnail" in input) ||
-			typeof input.id !== "number" ||
-			typeof input.title !== "string" ||
-			typeof input.price !== "number" ||
-			typeof input.thumbnail !== "string" ||
-			("brand" in input && input.brand !== undefined && typeof input.brand !== "string")
-		) {
-			throw new Error("The product service returned an invalid product");
-		}
-
-		return createProduct({
-			id: String(input.id),
-			title: input.title,
-			brand: "brand" in input && typeof input.brand === "string" ? input.brand : undefined,
-			price: input.price,
-			thumbnail: input.thumbnail,
-		});
-	};
-
-	const requestProducts = async (): Promise<readonly Product[]> => {
-		const response = await get("https://dummyjson.com/products/", {
-			signal: AbortSignal.timeout(10_000),
-		});
-
-		if (!response.ok) {
-			throw new Error(`The product service returned HTTP ${response.status}`);
-		}
-
-		const body: unknown = await response.json();
-
-		if (
-			typeof body !== "object" ||
-			body === null ||
-			!("products" in body) ||
-			!Array.isArray(body.products)
-		) {
-			throw new Error("The product service returned an invalid catalog");
-		}
-
-		return body.products.map((item: unknown) => toProduct(item));
-	};
-
-	return {
-		async findAll() {
-			try {
-				return await requestProducts();
-			} catch (error: unknown) {
-				throw new ProductCatalogUnavailableError({ cause: error });
-			}
-		},
-	};
-};
-```
-
-In the functional alternative, the host would create and inject the port implementations, then compose the same views:
-
-```tsx
-const productDirectory = createDummyJsonProductDirectory(globalThis.fetch.bind(globalThis));
-const bookmarkStore = createMemoryBookmarkStore();
-const getProducts = createGetProducts(productDirectory);
-const getBookmarks = createGetBookmarks(bookmarkStore);
-const toggleBookmark = createToggleBookmark(bookmarkStore);
-
-// Pass getProducts to GetProductsView, and getBookmarks and toggleBookmark to BookmarksProvider.
-```
+In the functional alternative, the host would create and inject the port implementations, then compose the same views.
 
 Adopting these factories requires running the isolated, adapter, view, and host tests against the new wiring.
 
