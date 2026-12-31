@@ -150,7 +150,9 @@ src/                                      # Application source
     └── web/                              # Wires both modules and starts the web app
 ```
 
-#### Runtime flows
+#### How the levels interact at runtime
+
+To illustrate how the levels interact at runtime, this walkthrough follows one module — catalog — through one request: loading products.
 
 At runtime, the view calls the driver port, `GetProducts` calls the driven port, and the injected DummyJSON adapter retrieves products. Source dependencies point differently: adapters depend on the hexagon's API, while the use case depends on its own ports rather than on the adapter. The architecture test checks these import boundaries.
 
