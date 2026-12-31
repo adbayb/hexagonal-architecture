@@ -152,9 +152,28 @@ src/                                      # Application source
 
 #### How the levels interact at runtime
 
-To illustrate how the levels interact at runtime, this walkthrough follows one module, catalog, through one request: loading products.
+To illustrate how the levels interact at runtime, the diagram below follows one module, catalog, through one request: loading products.
 
-At runtime, the view calls the driver port, `GetProducts` calls the driven port, and the injected DummyJSON adapter retrieves products. Source dependencies point differently: adapters depend on the hexagon's API, while the use case depends on its own ports rather than on the adapter. The architecture test checks these import boundaries.
+At runtime, the view calls the driver port, `GetProducts` calls the driven port, and the injected DummyJSON adapter retrieves products. Source dependencies point differently: adapters depend on the hexagon's API, while the use case depends on its own ports rather than on the adapter. The architecture test checks these import boundaries. When the catalog view loads:
+
+```mermaid
+sequenceDiagram
+    participant View as GetProductsView<br/>(driver adapter)
+    participant DriverPort as GetProductsPort<br/>(driver port)
+    participant UseCase as GetProducts<br/>(use case)
+    participant DrivenPort as ProductDirectoryPort<br/>(driven port)
+    participant Adapter as DummyJSON adapter<br/>(driven adapter)
+    participant API as DummyJSON API
+
+    View->>DriverPort: getProducts({query, sort})
+    DriverPort->>UseCase: getProducts(input)
+    UseCase->>DrivenPort: findAll()
+    DrivenPort->>Adapter: findAll()
+    Adapter->>API: GET /products/
+    API-->>Adapter: products or error
+    Adapter-->>UseCase: Product entities or error
+    UseCase-->>View: matching products
+```
 
 Isolated tests can call the same driver ports with test doubles instead of devices.
 
