@@ -266,13 +266,15 @@ Adapters live outside the hexagon, within their module. Driver adapters initiate
 
 In this example, driver adapters are the React views and providers under `adapters/web/`; driven adapters are `adapters/memory/` for bookmarks and `adapters/dummy-json/` for products. They translate data and protocols without owning domain rules or use-case orchestration.
 
-### Components and naming conventions
+### Components
 
 [`Product`](https://github.com/adbayb/hexagonal-architecture/blob/main/hexagonal-architecture/src/modules/catalog/hexagon/domain/product.ts) and [`Bookmark`](https://github.com/adbayb/hexagonal-architecture/blob/main/hexagonal-architecture/src/modules/bookmark/hexagon/domain/bookmark.ts) validate their data; use cases coordinate them through the ports. Prices use JavaScript numbers rather than exact monetary arithmetic, so financial calculations would need an explicit precision and rounding policy.
 
 The [DummyJSON adapter](https://github.com/adbayb/hexagonal-architecture/blob/main/hexagonal-architecture/src/modules/catalog/adapters/dummy-json/dummy-json-product-directory.ts) uses the endpoint's default page, not the entire remote catalog. Each search or sort requests products again, with a ten-second timeout. Failed requests or invalid responses produce `ProductCatalogUnavailableError` with the original error as its cause; they do not appear as an empty catalog.
 
 The [memory bookmark adapter](https://github.com/adbayb/hexagonal-architecture/blob/main/hexagonal-architecture/src/modules/bookmark/adapters/memory/memory-bookmark-store.ts) is shared by both bookmark use cases but is neither durable nor synchronized across tabs. Its read-then-write toggle is not atomic for multiple clients.
+
+#### Naming conventions
 
 Paths are relative to `src/modules/<module>/`, except the host:
 
