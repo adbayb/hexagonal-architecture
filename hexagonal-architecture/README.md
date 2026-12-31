@@ -277,17 +277,19 @@ Name ports for a purpose in the application's language, not a technology such as
 
 ### Implementation choices
 
-#### Development and testing strategy
+#### Development strategy
 
 [Garrido de Paz's development sequence](https://jmgarridopaz.github.io/content/hexagonalarchitecture-ig/chapter3.html) starts with tests driving the isolated hexagon, then integrates real adapters. Tests are colocated with the code they exercise; for example, [`get-products.test.ts`](https://github.com/adbayb/hexagonal-architecture/blob/main/hexagonal-architecture/src/modules/catalog/hexagon/use-cases/get-products.test.ts) injects a directory double.
-
-The [architecture test](https://github.com/adbayb/hexagonal-architecture/blob/main/hexagonal-architecture/src/architecture.test.ts) checks module import boundaries, and the [lint configuration](https://github.com/adbayb/hexagonal-architecture/blob/main/oxlint.config.ts) restricts device globals. These checks do not prove that adapters behave equivalently. Adapter tests control network responses, and view tests use a simulated DOM; they do not prove the live API is available. The [bookmark store contract](https://github.com/adbayb/hexagonal-architecture/blob/main/hexagonal-architecture/src/modules/bookmark/hexagon/ports/driven/bookmark-store.contract.ts) is checked against both the adapter and its double. Run the complete suite using the commands in [Usage](#-usage).
 
 ##### Parallel work
 
 Independent modules and use cases can be worked on in parallel when each change stays inside its module and hexagon. Assign a module or use case with its ports as the contract, and drive the hexagon with test doubles in isolated tests while the real adapters are integrated separately.
 
 Coordination is still needed for changes to a module's public `index.ts`, host composition, shared ports, the lint configuration, or the lockfile: give them an integration owner, check adapters with contract tests, and run the complete suite after integration.
+
+#### Testing strategy
+
+The [architecture test](https://github.com/adbayb/hexagonal-architecture/blob/main/hexagonal-architecture/src/architecture.test.ts) checks module import boundaries, and the [lint configuration](https://github.com/adbayb/hexagonal-architecture/blob/main/oxlint.config.ts) restricts device globals. These checks do not prove that adapters behave equivalently. Adapter tests control network responses, and view tests use a simulated DOM; they do not prove the live API is available. The [bookmark store contract](https://github.com/adbayb/hexagonal-architecture/blob/main/hexagonal-architecture/src/modules/bookmark/hexagon/ports/driven/bookmark-store.contract.ts) is checked against both the adapter and its double. Run the complete suite using the commands in [Usage](#-usage).
 
 #### Class-based and functional approaches
 
