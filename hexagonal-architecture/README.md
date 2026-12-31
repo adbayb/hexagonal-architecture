@@ -276,9 +276,9 @@ The [memory bookmark adapter](https://github.com/adbayb/hexagonal-architecture/b
 
 #### Naming conventions
 
-Paths are relative to `src/modules/<module>/`, except the host:
+Paths below are relative to `src/modules/<module>/`, except the host:
 
-| Element            | Description                                                                                          | File                                                   | Example                                     |
+| Component          | Description                                                                                          | File                                                   | Example                                     |
 | ------------------ | ---------------------------------------------------------------------------------------------------- | ------------------------------------------------------ | ------------------------------------------- |
 | Entity             | Models domain data and enforces business invariants.                                                 | `hexagon/domain/<entity>.ts`                           | `Product`, `Bookmark`                       |
 | Driver port        | An inbound port (API) defining how a driver requests application behavior.                           | `hexagon/ports/driver/<verb>-<noun>.ts`                | `GetProductsPort`, `GetBookmarksPort`       |
@@ -288,7 +288,9 @@ Paths are relative to `src/modules/<module>/`, except the host:
 | Driven adapter     | Implements a driven port for a technology, data source, or other implementation.                     | `adapters/<implementation>/<implementation>-<role>.ts` | `DummyJsonProductDirectoryAdapter`          |
 | Test double        | Substitutes a dependency so tests can exercise behavior without the real device.                     | In the use-case test                                   | `BookmarkStoreDouble`                       |
 | View               | A driver adapter that turns user interactions into port calls and renders results.                   | `adapters/web/<name>-view.tsx`                         | `GetProductsView`, `BookmarksView`          |
+| Provider           | A driver adapter that supplies shared bookmark state to views.                                       | `adapters/web/<name>-provider.tsx`                     | `BookmarksProvider`                         |
 | Composition root   | Constructs and connects adapters and use cases, then starts the application.                         | `src/hosts/web/index.tsx`                              | Web entry point                             |
+| Test               | A colocated test for a use case, adapter, or view.                                                   | Colocated `<name>.test.ts` or `<name>.test.tsx`        | `get-products.test.ts`                      |
 
 API means application programming interface; SPI means service provider interface. Inbound and outbound describe who initiates the interaction, not the direction data flows.
 
