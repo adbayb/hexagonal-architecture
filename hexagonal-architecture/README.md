@@ -329,25 +329,97 @@ The following illustrative alternative is **not code shipped by this repository*
 
 ##### Functional entities
 
-Factories can validate and create entities.
+Factories can validate and create entities:
+
+```ts
+type ProductProperties = Pick<Product, "id" | "title" | "brand" | "price" | "thumbnail">;
+
+const createProduct = (properties: ProductProperties): Product => {
+	const { id, title, brand, price, thumbnail } = properties;
+
+	if (!id.trim() || !title.trim() || !Number.isFinite(price) || price < 0) {
+		throw new Error("A product requires an id, title, and non-negative price");
+	}
+
+	return {
+		id,
+		title,
+		brand,
+		price,
+		thumbnail,
+		matches: (query) => {
+			const term = query.trim().toLowerCase();
+
+			return (
+				title.toLowerCase().includes(term) || brand?.toLowerCase().includes(term) === true
+			);
+		},
+		summarize: () => ({ id, title, brand, price, thumbnail }),
+	};
+};
+```
 
 As with the current public class shape, a caller can construct a compatible object without going through validation.
 
 ##### Functional use cases
 
-A factory can implement the same driver port while closing over the driven port.
+A factory can implement the same driver port while closing over the driven port:
+
+```ts
+const createGetProducts = (productDirectory: ProductDirectoryPort): GetProductsPort => ({
+	async getProducts({ query, sort }) {
+		const matching = (await productDirectory.findAll()).filter((product) =>
+			product.matches(query),
+		);
+		const ordered =
+			sort === "default"
+				? matching
+				: matching.toSorted((left, right) =>
+						sort === "ascending" ? left.price - right.price : right.price - left.price,
+					);
+
+		return ordered.map((product) => product.summarize());
+	},
+});
+```
 
 The bookmark use cases share a driven port and preserve the current read-then-write toggle.
 
 ##### Functional driven adapters and composition
 
-The bookmark adapter can keep session state in a closure.
+The bookmark adapter can keep session state in a closure:
+
+```ts
+const createMemoryBookmarkStore = (): BookmarkStorePort => {
+	let bookmarks: readonly Bookmark[] = [];
+
+	return {
+		async create(bookmark) {
+			bookmarks = [...bookmarks.filter((current) => current.id !== bookmark.id), bookmark];
+		},
+		async findAll() {
+			return [...bookmarks];
+		},
+		async remove(id) {
+			bookmarks = bookmarks.filter((bookmark) => bookmark.id !== id);
+		},
+	};
+};
+```
 
 Each call to `createMemoryBookmarkStore()` creates a separate store. A functional host calls it once and passes the resulting port to both bookmark use cases.
 
-The HTTP adapter can also be a factory. This version performs the same shape checks and product construction as the class.
+An HTTP driven adapter can use the same factory shape around an injected `fetch`, performing the same shape checks and product construction as the class.
 
-In the functional alternative, the host would create and inject the port implementations, then compose the same views.
+In the functional alternative, the host would create and inject the port implementations, then compose the same views:
+
+```tsx
+const productDirectory = createDummyJsonProductDirectory(globalThis.fetch.bind(globalThis));
+const bookmarkStore = createMemoryBookmarkStore();
+const getProducts = createGetProducts(productDirectory);
+
+// Pass getProducts to GetProductsView, and the bookmark use cases to BookmarksProvider.
+```
 
 Adopting these factories requires running the isolated, adapter, view, and host tests against the new wiring.
 
