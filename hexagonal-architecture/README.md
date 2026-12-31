@@ -107,15 +107,15 @@ flowchart LR
     host -->|composes| bookmark
 ```
 
-#### Scopes
+#### Levels of organization
 
-| Scope     | Groups                                           | Main question                                                     | Dependency rule in this example                                                                          | Example                                                  |
+| Level     | Groups                                           | Main question                                                     | Dependency rule in this example                                                                          | Example                                                  |
 | --------- | ------------------------------------------------ | ----------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------- | -------------------------------------------------------- |
 | Module    | A business capability, its hexagon, and adapters | Which part of the business is this?                               | Modules do not import each other; the host composes their entry points.                                  | `catalog`, `bookmark`                                    |
 | Hexagon   | Domain, use cases, and ports                     | Which application behavior is protected from external technology? | The hexagon does not depend on adapters or devices; adapters use its public API.                         | `catalog/hexagon`                                        |
 | Component | A role inside or outside the hexagon             | How does behavior or an external interaction work?                | Use cases depend on ports; driven adapters implement driven ports and driver adapters call driver ports. | `GetProducts`, `ProductDirectoryPort`, DummyJSON adapter |
 
-These are different scopes, not interchangeable names for layers. A module can contain several use cases within one hexagon here. In the [Clean Architecture example](https://github.com/adbayb/clean-architecture), modules instead contain feature and entity slices with layers inside them. In the [Vertical Slice Architecture example](https://github.com/adbayb/vertical-slice-architecture), a feature slice groups one request and its UI, and can call an external service directly without ports and adapters. Ports and adapters can also be organized per capability, but this implementation does not have separate feature-slice folders.
+These are different levels, not interchangeable names for layers. A module can contain several use cases within one hexagon here. In the [Clean Architecture example](https://github.com/adbayb/clean-architecture), modules instead contain feature and entity slices with layers inside them. In the [Vertical Slice Architecture example](https://github.com/adbayb/vertical-slice-architecture), a feature slice groups one request and its UI, and can call an external service directly without ports and adapters. Ports and adapters can also be organized per capability, but this implementation does not have separate feature-slice folders.
 
 #### Runtime flows
 
