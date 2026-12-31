@@ -154,8 +154,6 @@ src/                                      # Application source
 
 At runtime, the view calls the driver port, `GetProducts` calls the driven port, and the injected DummyJSON adapter retrieves products. Source dependencies point differently: adapters depend on the hexagon's API, while the use case depends on its own ports rather than on the adapter. The architecture test checks these import boundaries.
 
-The bookmark button triggers the toggle use case through its driver port; the use case reads and updates the memory adapter through the driven store port. The bookmark provider then reloads the list through the query port.
-
 Isolated tests can call the same driver ports with test doubles instead of devices.
 
 #### Design principles
