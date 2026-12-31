@@ -117,6 +117,37 @@ flowchart LR
 
 These are different levels, not interchangeable names for layers. A module can contain several use cases within one hexagon here. In the [Clean Architecture example](https://github.com/adbayb/clean-architecture), modules instead contain feature and entity slices with layers inside them. In the [Vertical Slice Architecture example](https://github.com/adbayb/vertical-slice-architecture), a feature slice groups one request and its UI, and can call an external service directly without ports and adapters. Ports and adapters can also be organized per capability, but this implementation does not have separate feature-slice folders.
 
+#### Folder structure
+
+The folders mirror the levels above: each module groups one capability's domain, application logic, ports, and adapters:
+
+```text
+src/                                      # Application source
+├── modules/                              # Business capabilities
+│   ├── bookmark/                         # Toggle bookmarks and render bookmark views
+│   │   ├── hexagon/                      # Business rules, use cases, and ports
+│   │   │   ├── domain/                   # Bookmark domain model
+│   │   │   ├── ports/                    # Application interaction contracts
+│   │   │   │   ├── driver/               # Inbound contracts
+│   │   │   │   └── driven/               # Outbound contracts
+│   │   │   └── use-cases/                # Bookmark application operations
+│   │   └── adapters/                     # Implementations outside the hexagon
+│   │       ├── memory/                   # In-memory bookmark store
+│   │       └── web/                      # React driver adapters
+│   └── catalog/                          # Retrieve, search, sort, and display products
+│       ├── hexagon/                      # Catalog business rules, use cases, and ports
+│       │   ├── domain/                   # Product domain model
+│       │   ├── ports/                    # Application interaction contracts
+│       │   │   ├── driver/               # Inbound contracts
+│       │   │   └── driven/               # Outbound contracts
+│       │   └── use-cases/                # Catalog application operations
+│       └── adapters/                     # Implementations outside the hexagon
+│           ├── dummy-json/               # Remote product directory
+│           └── web/                      # React driver adapters
+└── hosts/                                # Application entry points
+    └── web/                              # Wires both modules and starts the web app
+```
+
 #### Runtime flows
 
 At runtime, the view calls the driver port, `GetProducts` calls the driven port, and the injected DummyJSON adapter retrieves products. Source dependencies point differently: adapters depend on the hexagon's API, while the use case depends on its own ports rather than on the adapter. The architecture test checks these import boundaries.
@@ -148,36 +179,7 @@ The modules in this example ship as one application. Compared with [microservice
 
 Each module can choose its own inner structure behind its `index.ts`. Both modules here use a hexagon so they can be compared, but a module without application rules could keep [flat slices](https://github.com/adbayb/vertical-slice-architecture). When a single capability of a flat module has rules to isolate, its slice folder can hold `hexagon/` and `adapters/` while its neighbors stay flat. The architecture test and the lint configuration expect one hexagon per module, so extend them before mixing structures.
 
-#### Source layout
-
-Each module groups one capability's domain, application logic, ports, and adapters.
-
-```text
-src/                                      # Application source
-├── modules/                              # Business capabilities
-│   ├── bookmark/                         # Toggle bookmarks and render bookmark views
-│   │   ├── hexagon/                      # Business rules, use cases, and ports
-│   │   │   ├── domain/                   # Bookmark domain model
-│   │   │   ├── ports/                    # Application interaction contracts
-│   │   │   │   ├── driver/               # Inbound contracts
-│   │   │   │   └── driven/               # Outbound contracts
-│   │   │   └── use-cases/                # Bookmark application operations
-│   │   └── adapters/                     # Implementations outside the hexagon
-│   │       ├── memory/                   # In-memory bookmark store
-│   │       └── web/                      # React driver adapters
-│   └── catalog/                          # Retrieve, search, sort, and display products
-│       ├── hexagon/                      # Catalog business rules, use cases, and ports
-│       │   ├── domain/                   # Product domain model
-│       │   ├── ports/                    # Application interaction contracts
-│       │   │   ├── driver/               # Inbound contracts
-│       │   │   └── driven/               # Outbound contracts
-│       │   └── use-cases/                # Catalog application operations
-│       └── adapters/                     # Implementations outside the hexagon
-│           ├── dummy-json/               # Remote product directory
-│           └── web/                      # React driver adapters
-└── hosts/                                # Application entry points
-    └── web/                              # Wires both modules and starts the web app
-```
+The [folder structure](#folder-structure) above shows the module, hexagon, adapter, and host folders.
 
 #### Shared code
 
