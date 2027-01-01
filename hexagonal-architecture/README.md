@@ -202,6 +202,10 @@ Each module can choose its own inner structure behind its `index.ts`. Both modul
 
 The [folder structure](#folder-structure) above shows the module, hexagon, adapter, and host folders.
 
+#### Host (composition root)
+
+The [web host](https://github.com/adbayb/hexagonal-architecture/blob/main/hexagonal-architecture/src/hosts/web/index.tsx) composes the modules through their public `index.ts` files, creates and connects the adapter implementations, and injects them into the use cases. Garrido de Paz's guide calls this composition startup.
+
 #### Shared code
 
 This example has no cross-module shared directory. Keep code in its owning module until multiple modules need the same behavior; some duplication is cheaper than coordinating a premature abstraction. Use cases within a module can share its domain and ports without introducing a cross-module dependency.
