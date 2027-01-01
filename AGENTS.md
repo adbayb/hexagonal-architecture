@@ -51,7 +51,7 @@ Use `pnpm fix` for formatting and lint autofixes; never hand-format.
 
 Name files/folders in kebab-case unless tooling-mandated (`README.md`).
 
-Follow the [README naming conventions](./README.md#components-and-naming-conventions): omit `-port` and `-adapter` from filenames, retain `Port` on port types and `Adapter` on driven adapter classes, and name use cases for their action without a `UseCase` suffix. Name driven adapters for their implementation (technology, data source, or mechanism) and port role.
+Follow the [README naming conventions](./README.md#naming-conventions): omit `-port` and `-adapter` from filenames, retain `Port` on port types and `Adapter` on driven adapter classes, and name use cases for their action without a `UseCase` suffix. Name driven adapters for their implementation (technology, data source, or mechanism) and port role.
 
 Design/style defaults: the `software-design` skill (SKILL.md + references). Load the repo copy when present; otherwise ask before installing it (`pnpm dlx skills add adbayb/stack --skill software-design -g`). Add repo-specific rules here; if it cannot load, follow local conventions and ask before structural changes.
 
